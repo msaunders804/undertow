@@ -1,13 +1,13 @@
 {# The score strip at the top of the PWHL's pages (`web/games.py` serves it on its own, and
-   base.html loads it). Oldest result on the left, live games and what's next on the right. #}
+   base.html loads it). Live games on the left, then what's next, then the last week's results, newest first. #}
 {% macro side(team, score, won) -%}
 <span class="sb-team{% if won %} is-winner{% endif %}">
-  <span class="sb-logo">{% if logos.get(team.id) %}<img src="{{ logos.get(team.id) }}" alt="" loading="lazy" width="20" height="20" onerror="this.remove()">{% endif %}</span>
+  <span class="sb-logo">{% if logos.get(team.id) %}<img src="{{ logos.get(team.id) }}" alt="" loading="lazy" width="32" height="32" onerror="this.remove()">{% endif %}</span>
   <span class="sb-code">{{ team.code }}</span>
   {% if score is not none %}<span class="sb-score">{{ score }}</span>{% endif %}
 </span>
 {%- endmacro %}
-<div class="sb-list" data-live="{{ 1 if board.live else 0 }}" data-focus="{{ board.focus if board.focus is not none else '' }}">
+<div class="sb-list" data-live="{{ 1 if board.live else 0 }}">
   {% for t in board.tiles %}
   {% set said %}{{ t.away.short }} {{ t.away_score if t.away_score is not none else '' }}, {{ t.home.short }} {{ t.home_score if t.home_score is not none else '' }}, {{ t.label }}{% if t.state == "final" and t.href %}: game review{% endif %}{% endset %}
   {% if t.href %}<a class="sb-tile is-{{ t.state }}" href="{{ t.href }}" aria-label="{{ said | trim }}">{% else %}<div class="sb-tile is-{{ t.state }}" role="group" aria-label="{{ said | trim }}">{% endif %}

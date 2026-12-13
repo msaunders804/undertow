@@ -1,9 +1,10 @@
-"""The score strip along the top of the PWHL's pages: the season's results, any game being
-played now, and the next day of games.
+"""The score strip along the top of the PWHL's pages: games being played now on the left, then
+the next day of games, then the last week's results, newest first.
 
 Read-only, from stored data only. Scores and the live status are as fresh as the worker's live
 poll (`ingest.jobs.poll_live`, every 90 seconds). The game clock shown while a game is on is the
-feed's own status text, so it moves in those steps rather than ticking.
+feed's own status ("In Progress (16:45 remaining in 3rd)", shown as "3rd 16:45"), so it moves
+in those steps rather than ticking.
 """
 
 import re
@@ -22,9 +23,12 @@ from undertow.data.models.competition import PWHL_ID
 
 CACHE_SECONDS = 20  # every page asks for the strip; one read serves them all for a few seconds
 LOOKAHEAD_DAYS = 7  # how far ahead the next day of games is looked for
+RESULT_DAYS = 7  # how far back results go
 FINAL_TAGS = {"OT": "Final/OT", "SO": "Final/SO"}
 # Status text that says nothing about where a live game is: a start time, or a bare "not started".
 _NO_CLOCK = re.compile(r"^\s*(\d{1,2}:\d{2}\s*[ap]m\b.*|not started|scheduled|tbd)?\s*$", re.I)
+# The feed's live status, seen Dec 13, 2026: "In Progress (16:45 remaining in 3rd)".
+_CLOCK = re.compile(r"(\d{1,2}:\d{2}) remaining in (\w+)", re.I)
 
 
 @dataclass(frozen=True)
@@ -53,22 +57,18 @@ class Scoreboard:
     def live(self) -> bool:
         return any(t.state == "live" for t in self.tiles)
 
-    @property
-    def focus(self) -> int | None:
-        """The tile the strip opens scrolled to: the first live game, else the last result."""
-        for state in ("live", "final"):
-            found = [i for i, t in enumerate(self.tiles) if t.state == state]
-            if found:
-                return found[0] if state == "live" else found[-1]
-        return 0 if self.tiles else None
-
 
 def live_label(status_text: str) -> str:
-    """What a game being played shows beside its score: the feed's status ("2nd Period",
-    "Intermission"), or plain "Live" when the feed has nothing better yet."""
+    """What a game being played shows beside its score: "3rd 16:45", "End of 2nd" when the
+    period's clock has run out (an intermission), the feed's own words when they are in another
+    form, or plain "Live" when the feed has nothing better yet."""
     text = " ".join(status_text.split())
     if _NO_CLOCK.match(text) or text.lower().startswith("final"):
         return "Live"
+    clock = _CLOCK.search(text)
+    if clock:
+        left, period = clock.groups()
+        return f"End of {period}" if left in ("0:00", "00:00") else f"{period} {left}"
     return text
 
 
@@ -80,32 +80,32 @@ def upcoming_label(start_utc: datetime, now: datetime) -> str:
 
 
 def build(session: Session, now: datetime | None = None, url_prefix: str = "/pwhl") -> Scoreboard:
-    """Every game of the season under way (the season of the latest game to start), then the
-    next Eastern day with games still to come."""
+    """Games being played now, then the next Eastern day with games to come, then results from
+    the last `RESULT_DAYS` days, newest first."""
     now = now or datetime.now(UTC)
     teams = {
         t.id: Team(id=t.id, code=t.code, name=t.name, city=t.city)
         for t in session.scalars(select(ProTeam).where(ProTeam.competition_id == PWHL_ID))
     }
-    season_id = session.scalar(
-        select(Game.season_id)
-        .where(Game.competition_id == PWHL_ID, Game.start_utc <= now)
-        .order_by(Game.start_utc.desc(), Game.id.desc())
-        .limit(1)
-    )
-    started: list[Game] = []
-    if season_id is not None:
-        started = list(
-            session.scalars(
-                select(Game)
-                .where(
-                    Game.season_id == season_id,
-                    Game.start_utc <= now,
-                    Game.status.in_(("final", "live")),
-                )
-                .order_by(Game.start_utc, Game.id)
-            )
+    live = list(
+        session.scalars(
+            select(Game)
+            .where(Game.competition_id == PWHL_ID, Game.status == "live", Game.start_utc <= now)
+            .order_by(Game.start_utc, Game.id)
         )
+    )
+    finals = list(
+        session.scalars(
+            select(Game)
+            .where(
+                Game.competition_id == PWHL_ID,
+                Game.status == "final",
+                Game.start_utc <= now,
+                Game.start_utc >= now - timedelta(days=RESULT_DAYS),
+            )
+            .order_by(Game.start_utc.desc(), Game.id.desc())
+        )
+    )
     later = list(
         session.scalars(
             select(Game)
@@ -128,13 +128,13 @@ def build(session: Session, now: datetime | None = None, url_prefix: str = "/pwh
     boxed = set(
         session.scalars(
             select(SkaterGameStats.game_id)
-            .where(SkaterGameStats.game_id.in_([g.id for g in started if g.status == "final"]))
+            .where(SkaterGameStats.game_id.in_([g.id for g in finals]))
             .distinct()
         )
     )
 
     tiles = []
-    for g in [*started, *later]:
+    for g in [*live, *later, *finals]:
         if g.home_team_id not in teams or g.away_team_id not in teams:
             continue
         if g.status == "final":

@@ -35,8 +35,9 @@
 <body data-section="{{ site_section | default('') }}"{% if site_league is defined %} data-league="{{ site_league.slug }}"{% endif %}>
   <a class="skip" href="#main">Skip to content</a>
   {% block scoreboard %}
-  {# The PWHL's scores: results, live games and what's next. Loaded after the page (it is
-     cached for seconds, the page for minutes) and refreshed every minute while a game is on. #}
+  {# The PWHL's scores: live games, what's next, and the last week's results. Loaded after
+     the page (it is cached for seconds, the page for minutes) and refreshed every minute while
+     a game is on. #}
   {% if (site_in_league and site_league.slug == "pwhl") or site_section in ("", "home") %}
   <section class="scorebar" id="scorebar" data-src="/pwhl/scoreboard" aria-label="PWHL scores">
     <button type="button" class="sb-step" data-step="-1" aria-label="Earlier games" hidden>‹</button>
@@ -60,12 +61,7 @@
             if (!list || !list.children.length) { bar.hidden = true; return; }
             bar.hidden = false;
             steps.forEach(function (b) { b.hidden = false; });
-            if (first || !moved) {
-              var focus = list.children[Number(list.dataset.focus) || 0];
-              if (focus) box.scrollLeft = focus.offsetLeft + focus.offsetWidth - box.clientWidth + 8;
-            } else {
-              box.scrollLeft = left;
-            }
+            box.scrollLeft = first || !moved ? 0 : left;
             clearTimeout(timer);
             if (list.dataset.live === "1") timer = setTimeout(refresh, 60000);
           })

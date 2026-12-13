@@ -717,3 +717,15 @@ Undertow says it is for newcomers and had nothing that explained the sport. `/pw
 - **The clock is the feed's status text** from the 90-second live poll, shown as given ("2nd
   Period"), or "Live" when it carries a start time or nothing. The feed's in-progress text has
   not been seen yet (docs/feed.md, open item 1); check the strip during the first live game.
+
+## 2026-12-13: Score strip: live first, one week of results, bigger tiles
+
+- **Decision:** the strip now reads left to right: live games, the next day of games, then
+  results from the last seven days, newest first (`RESULT_DAYS`). It always opens at the left.
+  Tiles are sized to the screen, about four and a half on a computer and two and a half on a
+  phone, with the scrollbar hidden (the strip still scrolls).
+- **Why:** Megan asked for it. What is on now matters most, and a whole season was more than
+  the strip needs; the games page has the rest.
+- **Clock:** the feed's live status is "In Progress (16:45 remaining in 3rd)" (seen Dec 13,
+  2026), shown as "3rd 16:45", and "End of 2nd" when the clock reads 0:00. Other wording is shown
+  as given.
