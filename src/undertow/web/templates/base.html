@@ -34,6 +34,60 @@
 </head>
 <body data-section="{{ site_section | default('') }}"{% if site_league is defined %} data-league="{{ site_league.slug }}"{% endif %}>
   <a class="skip" href="#main">Skip to content</a>
+  {% block scoreboard %}
+  {# The PWHL's scores: results, live games and what's next. Loaded after the page (it is
+     cached for seconds, the page for minutes) and refreshed every minute while a game is on. #}
+  {% if (site_in_league and site_league.slug == "pwhl") or site_section in ("", "home") %}
+  <section class="scorebar" id="scorebar" data-src="/pwhl/scoreboard" aria-label="PWHL scores">
+    <button type="button" class="sb-step" data-step="-1" aria-label="Earlier games" hidden>‹</button>
+    <div class="sb-scroll" tabindex="-1"></div>
+    <button type="button" class="sb-step" data-step="1" aria-label="Later games" hidden>›</button>
+  </section>
+  <script>
+    (function () {
+      var bar = document.getElementById("scorebar");
+      var box = bar.querySelector(".sb-scroll");
+      var steps = bar.querySelectorAll(".sb-step");
+      var timer = null;
+      var moved = false;  // once the reader scrolls, a refresh leaves the strip where they put it
+      function load(first) {
+        fetch(bar.dataset.src, { credentials: "omit" })
+          .then(function (r) { return r.ok ? r.text() : Promise.reject(r.status); })
+          .then(function (html) {
+            var left = box.scrollLeft;
+            box.innerHTML = html;
+            var list = box.querySelector(".sb-list");
+            if (!list || !list.children.length) { bar.hidden = true; return; }
+            bar.hidden = false;
+            steps.forEach(function (b) { b.hidden = false; });
+            if (first || !moved) {
+              var focus = list.children[Number(list.dataset.focus) || 0];
+              if (focus) box.scrollLeft = focus.offsetLeft + focus.offsetWidth - box.clientWidth + 8;
+            } else {
+              box.scrollLeft = left;
+            }
+            clearTimeout(timer);
+            if (list.dataset.live === "1") timer = setTimeout(refresh, 60000);
+          })
+          .catch(function () { if (first) bar.hidden = true; });
+      }
+      function refresh() {
+        if (document.hidden) { timer = setTimeout(refresh, 60000); return; }
+        load(false);
+      }
+      box.addEventListener("wheel", function () { moved = true; }, { passive: true });
+      box.addEventListener("touchstart", function () { moved = true; }, { passive: true });
+      steps.forEach(function (b) {
+        b.addEventListener("click", function () {
+          moved = true;
+          box.scrollBy({ left: Number(b.dataset.step) * box.clientWidth * 0.8, behavior: "smooth" });
+        });
+      });
+      load(true);
+    })();
+  </script>
+  {% endif %}
+  {% endblock %}
   {% block header %}
   <div class="wrap">
     <header class="bar">

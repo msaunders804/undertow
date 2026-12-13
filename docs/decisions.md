@@ -702,3 +702,18 @@ Undertow says it is for newcomers and had nothing that explained the sport. `/pw
 - **Why:** Megan asked for it, so a visitor always knows which sport they are in now that the
   site covers more than one.
 
+
+## 2026-12-13: A score strip along the top of the PWHL's pages
+
+- **Decision:** the home page and every PWHL page carry a strip above the header: every result
+  of the season under way (the season of the latest game to start), oldest on the left, then
+  any live game, then the next Eastern day of games. A result with a box score links to its
+  Game in Review. Data from `content/scoreboard.py`; served as an HTML fragment at
+  `/pwhl/scoreboard`. Left off the draft rooms and `/share`.
+- **Why a fragment loaded by the page:** pages are cached for five minutes and the base
+  template must not touch the database. The fragment is cached for 30 seconds while a game is
+  live (two minutes otherwise, plus 20 seconds in memory), and the page asks again every minute
+  until no game is live.
+- **The clock is the feed's status text** from the 90-second live poll, shown as given ("2nd
+  Period"), or "Live" when it carries a start time or nothing. The feed's in-progress text has
+  not been seen yet (docs/feed.md, open item 1); check the strip during the first live game.
