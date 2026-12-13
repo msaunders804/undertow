@@ -344,10 +344,17 @@ def parse_box_score(summary: dict) -> BoxScoreDTO:
         status=status,
         status_text=status_text,
         result_type=result,
+        home_goals=_team_goals(summary["homeTeam"]),
+        away_goals=_team_goals(summary["visitingTeam"]),
         skaters=skaters,
         goalies=goalies,
         players=list(players.values()),
     )
+
+
+def _team_goals(team: dict) -> int | None:
+    goals = (team.get("stats") or {}).get("goals")
+    return None if goals is None or goals == "" else to_int(goals)
 
 
 def _player_from_pxp(info: dict | None) -> PlayerDTO | None:

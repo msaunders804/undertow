@@ -125,6 +125,10 @@ class BoxScoreDTO:
     status: GameStatus
     status_text: str
     result_type: ResultType | None
+    # Team scores from the box score (shootout winner's +1 included, like the schedule's counts).
+    # None if the payload has none, so the schedule's value is kept.
+    home_goals: int | None = None
+    away_goals: int | None = None
     skaters: list[SkaterLineDTO] = field(default_factory=list)
     goalies: list[GoalieLineDTO] = field(default_factory=list)
     # Minimal bio for players seen in the box score, so FK rows can be created for players
