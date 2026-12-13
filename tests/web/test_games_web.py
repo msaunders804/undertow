@@ -181,11 +181,11 @@ def test_scoreboard_fragment_lists_results_and_links_the_reviews(client):
     assert strip.status_code == 200
     assert "public, max-age=120" in strip.headers["cache-control"]  # nothing live
     body = strip.text
-    assert "<html" not in body and 'class="sb-list" data-live="0"' in body
-    assert 'class="sb-tile is-final" href="/pwhl/games/210"' in body
+    assert "<html" not in body and 'class="tk-list" data-live="0"' in body
+    assert 'class="tk-tile is-final" href="/pwhl/games/210"' in body
     assert 'href="/pwhl/games/227"' in body and "Final/SO" in body
     assert body.index("/pwhl/games/227") < body.index("/pwhl/games/210")  # newest first
-    assert body.count('class="sb-tile') == body.count("sb-tile is-final")
+    assert body.count('class="tk-tile') == body.count("tk-tile is-final")
 
 
 def test_scoreboard_is_short_lived_while_a_game_is_on(client):
@@ -197,7 +197,7 @@ def test_scoreboard_is_short_lived_while_a_game_is_on(client):
     strip = client.get("/pwhl/scoreboard")
     assert "public, max-age=30" in strip.headers["cache-control"]
     assert 'data-live="1"' in strip.text and "3rd 16:45" in strip.text
-    assert 'class="sb-tile is-live" role="group"' in strip.text  # no review to open yet
+    assert 'class="tk-tile is-live" role="group"' in strip.text  # no review to open yet
 
 
 def test_scoreboard_slot_is_on_pwhl_pages_and_the_front_page_only(client):
