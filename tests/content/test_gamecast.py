@@ -24,6 +24,8 @@ FIXTURES = Path(__file__).parent.parent / "fixtures" / "hockeytech"
         ("In Progress (3:00 remaining in OT)", 300, 3 * 1200 + 120),
         ("In Progress (15:00 remaining in OT)", 1200, 3 * 1200 + 300),  # playoff overtime
         ("In Progress (10:00 remaining in 2OT)", 1200, 4 * 1200 + 600),
+        ("In Progress (3:42 remaining in 1st OT)", 300, 3 * 1200 + 78),  # seen Dec 13, 2026
+        ("In Progress (5:00 remaining in 2nd OT)", 1200, 4 * 1200 + 900),
         ("In Progress", 300, None),
         ("", 300, None),
     ],

@@ -14,7 +14,7 @@ from sqlalchemy import select
 from sqlalchemy.orm import Session
 
 from undertow.config import get_settings
-from undertow.content import game_review, gamecast, scoreboard, takes
+from undertow.content import game_review, gamecast, pregame, scoreboard, takes
 from undertow.content.storylines import TIPS
 from undertow.data import get_session
 from undertow.data.models import ProTeam
@@ -26,6 +26,7 @@ CACHE = "public, max-age=300"
 SCOREBOARD_CACHE = "public, max-age=120"
 SCOREBOARD_LIVE_CACHE = "public, max-age=30"
 GAMECAST_CACHE = "public, max-age=30"  # the page asks again every minute while the game is on
+PREGAME_CACHE = "public, max-age=120"
 
 # Short tags on goals, spelled out under the scoring summary when they appear.
 GOAL_TAGS = {
@@ -115,6 +116,31 @@ def player_ids(review: game_review.GameReview) -> dict[str, int]:
     for _, skaters in review.box or []:
         ids.update({s.name: s.player_id for s in skaters})
     return ids
+
+
+def pregame_extras(session: Session, pre: pregame.Pregame) -> dict:
+    """What the pre-game section adds from the predictions side, only while that page is on: the
+    win chance stored before the game, and each team's playoff chances (regular season only).
+    The game-changer sentences come from team numbers, so they show either way."""
+    from undertow.web.app import templates
+
+    on = bool(templates.env.globals.get("predictions_enabled"))
+    stored = predictions.latest_pregame_predictions(session, [pre.game_id]).get(pre.game_id)
+    stored = stored if on else None
+    chance = None
+    if stored is not None:
+        chance = (round(stored.p_away_win * 100), round(stored.p_home_win * 100))
+    odds = {}
+    if on and not pre.playoff and pre.regular_season_id:
+        race = predictions.playoff_race(session, pre.regular_season_id)
+        if race is not None:
+            odds = {row.team_id: row.pct for row in race.rows}
+    changers = pregame.changers(
+        pre,
+        stored.p_home_win if stored else None,
+        level=bool(chance and chance[0] == chance[1]),
+    )
+    return {"chance": chance, "changers": changers, "odds": odds}
 
 
 def player_ids_live(cast: gamecast.Gamecast) -> dict[str, int]:
@@ -212,10 +238,25 @@ async def game_page(
 ) -> Response:
     def build():
         review = game_review.get_review(session, game_id)
-        cast = None if review is not None else gamecast.get(session, game_id)
-        return review, cast, team_logos(session)
+        cast = pre = None
+        extras: dict = {}
+        if review is None:
+            cast = gamecast.get(session, game_id)
+            # Pre-game pages are for games on the score strip (today's, or the next day's).
+            on_strip = cast is not None or any(
+                t.game_id == game_id and t.state == "upcoming"
+                for t in scoreboard.get(session).tiles
+            )
+            pre = pregame.get(session, game_id) if on_strip else None
+            if pre is not None:
+                extras = pregame_extras(session, pre)
+        return review, cast, pre, extras, team_logos(session)
 
-    review, cast, logos = await run_in_threadpool(build)
+    review, cast, pre, extras, logos = await run_in_threadpool(build)
+    if cast is None and pre is not None:
+        response = render(request, "pregame.html", p=pre, logos=logos, **extras)
+        response.headers["Cache-Control"] = PREGAME_CACHE
+        return response
     if cast is not None:
         # Being played: the gamecast. The same address becomes the review at the final horn.
         ids = player_ids_live(cast)
@@ -223,6 +264,8 @@ async def game_page(
             request,
             "gamecast.html",
             c=cast,
+            p=pre,
+            **extras,
             logos=logos,
             ids=ids,
             goal_tags=[

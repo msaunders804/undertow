@@ -8,7 +8,7 @@ from fastapi.testclient import TestClient
 from sqlalchemy import select, text
 from sqlalchemy.orm import Session
 
-from undertow.content import game_review, gamecast, scoreboard
+from undertow.content import game_review, gamecast, pregame, scoreboard
 from undertow.data import get_engine
 from undertow.data.models import Game, SkaterGameStats
 from undertow.fantasy import season_stats
@@ -53,11 +53,13 @@ def client():
     season_stats.clear_cache()
     scoreboard.clear_cache()
     gamecast.clear_cache()
+    pregame.clear_cache()
     yield TestClient(web_app.create_app(), follow_redirects=False)
     game_review.clear_cache()
     season_stats.clear_cache()
     scoreboard.clear_cache()
     gamecast.clear_cache()
+    pregame.clear_cache()
 
 
 def test_games_index_is_public_and_lists_results_with_their_top_storyline(client):
@@ -235,3 +237,35 @@ def test_a_game_being_played_shows_its_gamecast_then_its_review(client):
     gamecast.clear_cache()
     review = client.get("/pwhl/games/210").text
     assert 'id="gamecast"' not in review and "<h1>Toronto beat Minnesota 2-1</h1>" in review
+
+
+def test_a_game_on_the_strip_has_a_pre_game_page_and_later_ones_do_not(client):
+    # Tomorrow's game (on the strip) and one two days after it (not on the strip yet).
+    tomorrow = datetime.now(UTC) + timedelta(days=1)
+    with Session(get_engine()) as s:
+        for game_id, when in ((300, tomorrow), (301, tomorrow + timedelta(days=2))):
+            game = s.get(Game, game_id)
+            game.status, game.start_utc = "scheduled", when
+            game.home_goals = game.away_goals = 0
+        s.commit()
+    page = client.get("/pwhl/games/300")
+    assert page.status_code == 200
+    assert "public, max-age=120" in page.headers["cache-control"]
+    body = page.text
+    for heading in ("What's at stake", "How they've met", "Form", "Strength against strength"):
+        assert heading in body
+    assert 'data-start="' in body and "When the puck drops" in body
+    assert "% to win" not in body  # no prediction stored
+    assert client.get("/pwhl/games/301").status_code == 404
+    strip = client.get("/pwhl/scoreboard").text
+    assert 'class="tk-tile is-upcoming" href="/pwhl/games/300"' in strip
+
+
+def test_the_gamecast_folds_the_pre_game_in(client):
+    with Session(get_engine()) as s:
+        game = s.get(Game, 210)
+        game.status, game.status_text = "live", "In Progress (3:42 remaining in 1st OT)"
+        s.commit()
+    body = client.get("/pwhl/games/210").text
+    assert "OT 3:42" in body
+    assert '<details class="box pg-fold">' in body and "How they've met" in body

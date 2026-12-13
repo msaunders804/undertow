@@ -16,7 +16,7 @@ from datetime import UTC, datetime, timedelta
 from sqlalchemy import select
 from sqlalchemy.orm import Session
 
-from undertow.content.game_facts import Team
+from undertow.content.game_facts import Team, period_label, period_number
 from undertow.content.game_review import eastern, time_text
 from undertow.data.models import Game, ProTeam, SkaterGameStats
 from undertow.data.models.competition import PWHL_ID
@@ -30,20 +30,14 @@ _NO_CLOCK = re.compile(r"^\s*(\d{1,2}:\d{2}\s*[ap]m\b.*|not started|scheduled|tb
 # The feed's live status, seen Dec 13, 2026: "In Progress (16:45 remaining in 3rd)", and in
 # overtime a period name such as "1st OT", so the whole name up to the bracket is read.
 _CLOCK = re.compile(r"(\d{1,2}:\d{2}) remaining in ([^)]+)", re.I)
-_OVERTIME = re.compile(r"\bOT\b|overtime|\dOT\b", re.I)
-_NTH = re.compile(r"(\d+)")
 
 
 def period_name(raw: str) -> str:
     """The feed's period name, short: "3rd"; overtime as "OT", a second one as "2OT"."""
-    raw = raw.strip()
-    if _OVERTIME.search(raw):
-        nth = _NTH.search(raw)
-        n = int(nth.group(1)) if nth else 1
-        return "OT" if n <= 1 else f"{n}OT"
-    if re.search(r"shoot", raw, re.I):
-        return "Shootout"
-    return raw.split()[0] if raw else raw
+    number = period_number(raw)
+    if number is not None:
+        return period_label(number)
+    return "Shootout" if re.search(r"shoot", raw, re.I) else raw.strip()
 
 
 @dataclass(frozen=True)
@@ -55,7 +49,7 @@ class Tile:
     away_score: int | None  # None before the game starts
     home_score: int | None
     label: str  # "Final/OT", "2nd period", "Sat 7:00 PM ET"
-    href: str | None  # the gamecast while live, the Game in Review once there is one
+    href: str | None  # pre-game, gamecast while live, then the Game in Review once there is one
 
     @property
     def winner(self) -> int | None:
@@ -162,7 +156,9 @@ def build(session: Session, now: datetime | None = None, url_prefix: str = "/pwh
             state, label = "live", live_label(g.status_text)
             href = f"{url_prefix}/games/{g.id}"
         else:
-            state, label, href = "upcoming", upcoming_label(g.start_utc, now), None
+            # The pre-game page: games on the strip have one.
+            state, label = "upcoming", upcoming_label(g.start_utc, now)
+            href = f"{url_prefix}/games/{g.id}"
         shown = state != "upcoming"
         tiles.append(
             Tile(

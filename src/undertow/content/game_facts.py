@@ -45,9 +45,22 @@ def period_label(period: int) -> str:
     return "OT" if period == 4 else f"{period - 3}OT"
 
 
-# The box score's status while a game is played: "In Progress (16:45 remaining in 3rd)".
-_LIVE_CLOCK = re.compile(r"(\d{1,2}):(\d{2}) remaining in (\d)?(1st|2nd|3rd|OT)", re.I)
-_PERIOD_NUMBERS = {"1st": 1, "2nd": 2, "3rd": 3, "ot": 4}
+# The box score's status while a game is played: "In Progress (16:45 remaining in 3rd)", and in
+# overtime "In Progress (3:42 remaining in 1st OT)" (seen Dec 13, 2026).
+_LIVE_CLOCK = re.compile(r"(\d{1,2}):(\d{2}) remaining in ([^)]+)", re.I)
+_OVERTIME = re.compile(r"\bOT\b|overtime|\dOT\b", re.I)
+
+
+def period_number(name: str) -> int | None:
+    """The feed's period name as a number: "1st" 1 ... "3rd" 3, "OT" or "1st OT" 4, "2nd OT"
+    or "2OT" 5. None for anything else (a shootout, or wording not seen before)."""
+    name = name.strip()
+    nth = re.match(r"\D*(\d+)", name)
+    if _OVERTIME.search(name):
+        return 3 + (int(nth.group(1)) if nth else 1)
+    if nth and 1 <= int(nth.group(1)) <= 3:
+        return int(nth.group(1))
+    return None
 
 
 def elapsed_from_status(status_text: str, overtime_seconds: int = 5 * 60) -> int | None:
@@ -56,10 +69,10 @@ def elapsed_from_status(status_text: str, overtime_seconds: int = 5 * 60) -> int
     found = _LIVE_CLOCK.search(status_text or "")
     if not found:
         return None
-    minutes, seconds, extra, name = found.groups()
-    period = _PERIOD_NUMBERS[name.lower()]
-    if period == 4 and extra:
-        period = 3 + int(extra)  # "2OT", in the playoffs
+    minutes, seconds, name = found.groups()
+    period = period_number(name)
+    if period is None:
+        return None
     left = int(minutes) * 60 + int(seconds)
     length = PERIOD_SECONDS if period <= 3 else overtime_seconds
     return (period - 1) * PERIOD_SECONDS + max(0, length - left)

@@ -757,3 +757,30 @@ Undertow says it is for newcomers and had nothing that explained the sport. `/pw
   `partials/game_parts.html`, used by both pages. The score strip's classes became `tk-`
   because the review's scoreboard already used `sb-`.
 
+## 2026-12-13: Pre-game pages for games on the score strip
+
+- **Decision:** a scheduled game on the score strip (today's, or the next day with games) has a
+  page at `/pwhl/games/{id}` before it starts; later games do not, yet (Megan's call). Once the
+  game starts the address is the gamecast, with the same pre-game sections folded under "Before
+  the game", and at the final horn it is the review. Built by `content/pregame.py`.
+- **What it tells, all templated from stored numbers:** records and places; what a regulation
+  win would change in the standings (only said when the place would change); playoff chances
+  and the stored pre-game win chance, only while predictions are on; the last meeting with its
+  review's top storyline; this season's series and the all-time record between the teams
+  (every regular-season and playoff game we hold); each team's last five results; who is on a
+  roll (3+ points over the team's last five games, point streaks of 3+); this season's skaters
+  who have done well against this opponent before (2+ games, 2+ points, any season and any team
+  they played for); goalies' recent starts; the team-page measures side by side, and the
+  game-changer sentences (worded "win it" for both teams when no chance is stored).
+- **Playoffs:** a game in a playoff season is told as part of its series: game number, series
+  score, earlier games, and whether it can end the series ("A win sends Ottawa through. Lose,
+  and Hamilton's season is over"; a deciding game says so). Records and measures come from the
+  regular season before it; regular-season stakes are left out. Form runs across the regular
+  season and the playoffs. Series length is `PLAYOFF_SERIES_WINS` (3: best of five, as every
+  PWHL series so far); change it there if the league changes the format.
+- **No starter is named:** the feed does not announce starting goalies, so the page says who
+  has been starting and says it cannot say who will.
+- **Overtime clock:** in overtime the feed writes "3:42 remaining in 1st OT". The strip and the
+  gamecast read the whole period name (`game_facts.period_number`): "OT 3:42", "2OT", "End of
+  OT". The strip's own fix went out first on its own (#72).
+

@@ -2,12 +2,14 @@
 {% from "partials/help.html" import help %}
 {% from "partials/marks.html" import logo, face %}
 {% from "partials/game_parts.html" import flow_section, momentum_section, shot_map_section, team_numbers_section, box_section with context %}
+{% from "partials/pregame_parts.html" import pregame_sections with context %}
 {% block title %}Live: {{ c.away.short }} {{ c.away_goals }}, {{ c.home.short }} {{ c.home_goals }} | Undertow Sports{% endblock %}
 {% block description %}{{ c.away.name }} at {{ c.home.name }}, live: the score, every goal and penalty, and the shots so far.{% endblock %}
 {% block head_extra %}
   <meta name="robots" content="noindex">
   <link rel="stylesheet" href="/static/stats.css?v={{ v }}">
   <link rel="stylesheet" href="/static/games.css?v={{ v }}">
+  <link rel="stylesheet" href="/static/predictions.css?v={{ v }}">
   <script src="/static/help.js?v={{ v }}" defer></script>
 {% endblock %}
 {% macro side(team, goals, ahead, where) %}
@@ -114,6 +116,13 @@
     {% endif %}
 
     {% if c.box %}{{ box_section(c.box) }}{% endif %}
+
+    {% if p %}
+    <details class="box pg-fold">
+      <summary>Before the game: stakes, how they've met, form and players to watch</summary>
+      {{ pregame_sections(p, chance, changers, odds) }}
+    </details>
+    {% endif %}
 
     <p class="muted fine">Live numbers come from the league's public data feed, checked about every 90 seconds, and can trail the arena by a minute or two. If a section is missing, its numbers do not add up yet. Undertow is an independent fan project and is not affiliated with the PWHL.</p>
   </div>
