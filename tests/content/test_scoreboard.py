@@ -16,6 +16,11 @@ from undertow.data.models import Game
         ("In Progress (16:45 remaining in 3rd)", "3rd 16:45"),  # as seen on Dec 13, 2026
         ("In Progress (0:00 remaining in 2nd)", "End of 2nd"),
         ("In Progress (3:05 remaining in OT)", "OT 3:05"),
+        ("In Progress (3:42 remaining in 1st OT)", "OT 3:42"),  # seen Dec 13, 2026
+        ("In Progress (3:42 remaining in 1st Overtime)", "OT 3:42"),
+        ("In Progress (12:10 remaining in 2nd OT)", "2OT 12:10"),
+        ("In Progress (8:00 remaining in 2OT)", "2OT 8:00"),
+        ("In Progress (0:00 remaining in 1st OT)", "End of OT"),
         ("2nd Period", "2nd Period"),
         ("  Intermission ", "Intermission"),
         ("7:00 pm EST", "Live"),
