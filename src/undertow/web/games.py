@@ -5,6 +5,7 @@ play-by-play the worker stores); nothing here calls the feed. Pages are cached f
 minutes, like the stats pages.
 """
 
+import logging
 from datetime import UTC, datetime
 
 from fastapi import APIRouter, Depends, HTTPException, Request, Response
@@ -14,13 +15,14 @@ from sqlalchemy import select
 from sqlalchemy.orm import Session
 
 from undertow.config import get_settings
-from undertow.content import game_review, gamecast, pregame, scoreboard, takes
+from undertow.content import connections, game_review, gamecast, pregame, scoreboard, takes
 from undertow.content.storylines import TIPS
 from undertow.data import get_session
 from undertow.data.models import ProTeam
 from undertow.data.models.competition import PWHL_ID
 from undertow.predict import read as predictions
 
+log = logging.getLogger(__name__)
 router = APIRouter()
 CACHE = "public, max-age=300"
 SCOREBOARD_CACHE = "public, max-age=120"
@@ -232,6 +234,17 @@ async def scoreboard_strip(request: Request, session: Session = Depends(get_sess
     return response
 
 
+def game_links(session: Session, game_id: int) -> list:
+    """The connections between the players in a game. A storyline is never worth a broken
+    page: a failure is logged and the section left out."""
+    try:
+        return connections.get(session, game_id)
+    except Exception:
+        log.exception("connections failed for game %s", game_id)
+        session.rollback()
+        return []
+
+
 @router.get("/games/{game_id}", response_class=HTMLResponse)
 async def game_page(
     request: Request, game_id: int, session: Session = Depends(get_session)
@@ -250,11 +263,12 @@ async def game_page(
             pre = pregame.get(session, game_id) if on_strip else None
             if pre is not None:
                 extras = pregame_extras(session, pre)
-        return review, cast, pre, extras, team_logos(session)
+        links = game_links(session, game_id) if (review or cast or pre) else []
+        return review, cast, pre, extras, team_logos(session), links
 
-    review, cast, pre, extras, logos = await run_in_threadpool(build)
+    review, cast, pre, extras, logos, links = await run_in_threadpool(build)
     if cast is None and pre is not None:
-        response = render(request, "pregame.html", p=pre, logos=logos, **extras)
+        response = render(request, "pregame.html", p=pre, logos=logos, links=links, **extras)
         response.headers["Cache-Control"] = PREGAME_CACHE
         return response
     if cast is not None:
@@ -267,6 +281,7 @@ async def game_page(
             p=pre,
             **extras,
             logos=logos,
+            links=links,
             ids=ids,
             goal_tags=[
                 (tag, GOAL_TAGS[tag])
@@ -288,6 +303,7 @@ async def game_page(
         "game_review.html",
         r=review,
         logos=logos,
+        links=links,
         ids=player_ids(review),
         faces=story_faces(review, player_ids(review)),
         kickers=KICKERS,

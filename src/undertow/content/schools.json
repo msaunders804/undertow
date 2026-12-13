@@ -1,0 +1,295 @@
+{
+  "_note": "College programs, each with the phrases a league bio uses for it. Phrases are matched as whole words, case-sensitive, and only in bio lines that talk about college hockey (see COLLEGE_WORDS in content/connections.py). Keep phrases unambiguous: 'Wisconsin' alone could be a birthplace, so it needs 'University of Wisconsin' or 'Badgers'.",
+  "Wisconsin": [
+    "University of Wisconsin",
+    "Wisconsin Badgers",
+    "UW-Madison"
+  ],
+  "Minnesota": [
+    "University of Minnesota",
+    "Golden Gophers",
+    "Gophers"
+  ],
+  "Minnesota Duluth": [
+    "Minnesota Duluth",
+    "Minnesota-Duluth",
+    "UMD Bulldogs",
+    "UMD"
+  ],
+  "Minnesota State": [
+    "Minnesota State University",
+    "Minnesota State"
+  ],
+  "St. Cloud State": [
+    "St. Cloud State",
+    "St. Cloud State University"
+  ],
+  "Bemidji State": [
+    "Bemidji State"
+  ],
+  "St. Thomas": [
+    "University of St. Thomas",
+    "St. Thomas Tommies",
+    "Tommies"
+  ],
+  "North Dakota": [
+    "University of North Dakota",
+    "Fighting Hawks",
+    "UND"
+  ],
+  "Ohio State": [
+    "Ohio State",
+    "Buckeyes"
+  ],
+  "Penn State": [
+    "Penn State",
+    "Nittany Lions"
+  ],
+  "Northeastern": [
+    "Northeastern University",
+    "Northeastern"
+  ],
+  "Boston College": [
+    "Boston College"
+  ],
+  "Boston University": [
+    "Boston University",
+    "BU Terriers"
+  ],
+  "Harvard": [
+    "Harvard University",
+    "Harvard"
+  ],
+  "Cornell": [
+    "Cornell University",
+    "Cornell",
+    "Big Red"
+  ],
+  "Clarkson": [
+    "Clarkson University",
+    "Clarkson"
+  ],
+  "Colgate": [
+    "Colgate University",
+    "Colgate"
+  ],
+  "Quinnipiac": [
+    "Quinnipiac University",
+    "Quinnipiac"
+  ],
+  "Yale": [
+    "Yale University",
+    "Yale"
+  ],
+  "Princeton": [
+    "Princeton University",
+    "Princeton"
+  ],
+  "St. Lawrence": [
+    "St. Lawrence University"
+  ],
+  "Brown": [
+    "Brown University"
+  ],
+  "Dartmouth": [
+    "Dartmouth College",
+    "Dartmouth"
+  ],
+  "Union": [
+    "Union College"
+  ],
+  "RPI": [
+    "Rensselaer Polytechnic Institute",
+    "Rensselaer",
+    "RPI"
+  ],
+  "Mercyhurst": [
+    "Mercyhurst University",
+    "Mercyhurst"
+  ],
+  "Syracuse": [
+    "Syracuse University",
+    "Syracuse"
+  ],
+  "RIT": [
+    "Rochester Institute of Technology",
+    "RIT"
+  ],
+  "Robert Morris": [
+    "Robert Morris University",
+    "Robert Morris"
+  ],
+  "Lindenwood": [
+    "Lindenwood University",
+    "Lindenwood"
+  ],
+  "Vermont": [
+    "University of Vermont",
+    "UVM",
+    "Catamounts"
+  ],
+  "New Hampshire": [
+    "University of New Hampshire",
+    "UNH"
+  ],
+  "Maine": [
+    "University of Maine",
+    "Black Bears"
+  ],
+  "UConn": [
+    "University of Connecticut",
+    "UConn"
+  ],
+  "Providence": [
+    "Providence College",
+    "Friars"
+  ],
+  "Holy Cross": [
+    "College of the Holy Cross",
+    "Holy Cross"
+  ],
+  "Merrimack": [
+    "Merrimack College",
+    "Merrimack"
+  ],
+  "Sacred Heart": [
+    "Sacred Heart University",
+    "Sacred Heart"
+  ],
+  "LIU": [
+    "Long Island University",
+    "LIU"
+  ],
+  "Stonehill": [
+    "Stonehill College",
+    "Stonehill"
+  ],
+  "Franklin Pierce": [
+    "Franklin Pierce University",
+    "Franklin Pierce"
+  ],
+  "McGill": [
+    "McGill University",
+    "McGill",
+    "Martlets"
+  ],
+  "Concordia": [
+    "Concordia University",
+    "Concordia Stingers"
+  ],
+  "Université de Montréal": [
+    "Université de Montréal",
+    "Universite de Montreal",
+    "Carabins"
+  ],
+  "Toronto": [
+    "University of Toronto",
+    "Varsity Blues"
+  ],
+  "Toronto Metropolitan": [
+    "Toronto Metropolitan University",
+    "Ryerson University"
+  ],
+  "Guelph": [
+    "University of Guelph",
+    "Guelph Gryphons"
+  ],
+  "Western": [
+    "Western University",
+    "Western Mustangs",
+    "Western Ontario"
+  ],
+  "Waterloo": [
+    "University of Waterloo",
+    "Waterloo Warriors"
+  ],
+  "Laurier": [
+    "Wilfrid Laurier University",
+    "Wilfrid Laurier",
+    "Laurier Golden Hawks"
+  ],
+  "Queen's": [
+    "Queen's University",
+    "Queen's Gaels"
+  ],
+  "Ottawa": [
+    "University of Ottawa",
+    "uOttawa",
+    "Gee-Gees"
+  ],
+  "Carleton": [
+    "Carleton University",
+    "Carleton Ravens"
+  ],
+  "Nipissing": [
+    "Nipissing University",
+    "Nipissing Lakers"
+  ],
+  "Brock": [
+    "Brock University",
+    "Brock Badgers"
+  ],
+  "York": [
+    "York University",
+    "York Lions"
+  ],
+  "UBC": [
+    "University of British Columbia",
+    "UBC"
+  ],
+  "Alberta": [
+    "University of Alberta",
+    "Alberta Pandas"
+  ],
+  "Calgary": [
+    "University of Calgary",
+    "Calgary Dinos"
+  ],
+  "Mount Royal": [
+    "Mount Royal University",
+    "Mount Royal Cougars"
+  ],
+  "Saskatchewan": [
+    "University of Saskatchewan",
+    "Saskatchewan Huskies"
+  ],
+  "Manitoba": [
+    "University of Manitoba",
+    "Manitoba Bisons"
+  ],
+  "Regina": [
+    "University of Regina",
+    "Regina Cougars"
+  ],
+  "St. Francis Xavier": [
+    "St. Francis Xavier University",
+    "St. Francis Xavier",
+    "StFX",
+    "X-Women"
+  ],
+  "UNB": [
+    "University of New Brunswick",
+    "UNB"
+  ],
+  "Saint Mary's": [
+    "Saint Mary's University",
+    "Saint Mary's Huskies"
+  ],
+  "Dalhousie": [
+    "Dalhousie University",
+    "Dalhousie"
+  ],
+  "UPEI": [
+    "University of Prince Edward Island",
+    "UPEI"
+  ],
+  "Moncton": [
+    "Université de Moncton",
+    "Universite de Moncton",
+    "Aigles Bleues"
+  ],
+  "Bishop's": [
+    "Bishop's University",
+    "Bishop's Gaiters"
+  ]
+}

@@ -6,8 +6,10 @@ parentheses; modulekit returns every number as a string; positions are granular
 mislabelled as Z, so `GameDateISO8601` is the authoritative start time.
 """
 
+import html
 import json
 import logging
+import re
 from datetime import UTC, date, datetime
 from decimal import Decimal, InvalidOperation
 from typing import Any
@@ -20,6 +22,7 @@ from undertow.ingest.dto import (
     IceEventDTO,
     PenaltyEventDTO,
     PlayByPlayDTO,
+    PlayerBioDTO,
     PlayerDTO,
     Position,
     ResultType,
@@ -538,3 +541,31 @@ def parse_play_by_play(payload: dict, game_id: int) -> PlayByPlayDTO:
                 )
             )
     return PlayByPlayDTO(game_id, shots, penalties, list(players.values()), ice_events)
+
+
+def bio_lines(html_text: str) -> list[str]:
+    """The league's bio (an HTML list) as plain lines: one per item, tags removed, entities
+    decoded, blank items dropped."""
+    if not html_text:
+        return []
+    items = re.split(r"</?li[^>]*>|<br\s*/?>|</?p[^>]*>", html_text, flags=re.I)
+    lines = []
+    for item in items:
+        plain = html.unescape(re.sub(r"<[^>]+>", " ", item))
+        plain = " ".join(plain.replace("\u00a0", " ").split())
+        if plain:
+            lines.append(plain)
+    return lines
+
+
+def parse_player_profile(payload: dict, player_id: int) -> PlayerBioDTO:
+    info = payload.get("info") or {}
+    nationality = info.get("nationality") or {}
+    return PlayerBioDTO(
+        player_id=player_id,
+        birth_place=str(info.get("birthPlace") or "").strip(),
+        nationality=str(nationality.get("name") or "").strip()
+        if isinstance(nationality, dict)
+        else "",
+        bio="\n".join(bio_lines(str(info.get("bio") or ""))),
+    )

@@ -3,6 +3,7 @@
 {% from "partials/marks.html" import logo, face %}
 {% from "partials/game_parts.html" import flow_section, momentum_section, shot_map_section, team_numbers_section, box_section with context %}
 {% from "partials/pregame_parts.html" import pregame_sections with context %}
+{% from "partials/connections.html" import connections_section %}
 {% block title %}Live: {{ c.away.short }} {{ c.away_goals }}, {{ c.home.short }} {{ c.home_goals }} | Undertow Sports{% endblock %}
 {% block description %}{{ c.away.name }} at {{ c.home.name }}, live: the score, every goal and penalty, and the shots so far.{% endblock %}
 {% block head_extra %}
@@ -114,6 +115,8 @@
       {% endif %}{% endfor %}
     </div>
     {% endif %}
+
+    {{ connections_section(links) }}
 
     {% if c.box %}{{ box_section(c.box) }}{% endif %}
 

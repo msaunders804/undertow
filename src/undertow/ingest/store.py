@@ -3,6 +3,7 @@
 import hashlib
 import json
 from dataclasses import asdict
+from datetime import datetime
 from functools import lru_cache
 from importlib import resources
 
@@ -16,8 +17,10 @@ from undertow.data.models import (
     IceEvent,
     PenaltyEvent,
     Player,
+    PlayerBio,
     ProTeam,
     RawSnapshot,
+    RosterSpot,
     Season,
     ShotEvent,
     SkaterGameStats,
@@ -26,6 +29,7 @@ from undertow.ingest.dto import (
     BoxScoreDTO,
     GameDTO,
     PlayByPlayDTO,
+    PlayerBioDTO,
     PlayerDTO,
     SeasonDTO,
     TeamDTO,
@@ -274,3 +278,32 @@ def replace_ice_events(
     session.flush()
     session.add_all(IceEvent(game_id=pbp.game_id, **asdict(e)) for e in pbp.ice_events)
     return len(pbp.ice_events)
+
+
+def upsert_roster_spots(
+    session: Session, season_id: int, team_id: int, players: list[PlayerDTO]
+) -> int:
+    """Record who is on this team's roster this season. Never removes anyone: a player released
+    mid-season was still on the roster."""
+    for p in players:
+        stmt = insert(RosterSpot).values(
+            season_id=season_id,
+            team_id=team_id,
+            player_id=p.id,
+            position=p.position.value if p.position else None,
+        )
+        session.execute(stmt.on_conflict_do_nothing())
+    return len(players)
+
+
+def upsert_player_bio(session: Session, bio: PlayerBioDTO, fetched_at: datetime) -> None:
+    values = {
+        "player_id": bio.player_id,
+        "fetched_at": fetched_at,
+        "birth_place": bio.birth_place,
+        "nationality": bio.nationality,
+        "bio": bio.bio,
+    }
+    stmt = insert(PlayerBio).values(**values)
+    set_ = {k: getattr(stmt.excluded, k) for k in values if k != "player_id"}
+    session.execute(stmt.on_conflict_do_update(index_elements=["player_id"], set_=set_))

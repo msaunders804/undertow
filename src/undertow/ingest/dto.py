@@ -64,6 +64,16 @@ class PlayerDTO:
 
 
 @dataclass(frozen=True, slots=True)
+class PlayerBioDTO:
+    """The parts of a league player profile used for storylines."""
+
+    player_id: int
+    birth_place: str
+    nationality: str
+    bio: str  # the league's bio as plain text, one item per line
+
+
+@dataclass(frozen=True, slots=True)
 class GameDTO:
     id: int
     season_id: int
