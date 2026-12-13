@@ -81,7 +81,7 @@ All 120 games of season 8 were fetched and checked (see `undertow.ingest.replay`
 - Request cost: 1 schedule, 1 seasons, 1 teams, 8 rosters and 120 box scores, about 130 requests at 2 s spacing (about 5 minutes).
 
 ## Open items for later
-1. In-progress and intermission `status` values and update latency: needs a live game. The first preseason game is a chance to observe it (Nov 22 start per Plan; the feed's preseason season runs Oct 1 to Nov 30).
+1. In-progress and intermission `status` values and update latency. Seen Dec 13, 2026 in the box score's `details.status`: `In Progress (16:45 remaining in 3rd)`, and `In Progress (0:00 remaining in 2nd)` between periods (no separate intermission word seen yet). The schedule feed's live values and the overtime and shootout wording are still unseen.
 2. ~~`OTL` goalie result and a second shootout game~~: seen in the replay cache (`data/replay_cache/`, not committed). Promote one OTL game and one empty-net game to `tests/fixtures/hockeytech/` if a unit test needs them.
 3. Bulk "season stats" table (`view=players`): not needed for scoring, skip unless rankings require it.
 4. Roster status for injuries/LTIR: see above.

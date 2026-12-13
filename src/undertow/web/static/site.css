@@ -245,28 +245,36 @@ footer p { margin-bottom: var(--space-2); }
 .closed-note { margin-top: var(--space-4); }
 
 /* Score strip above the header (partials/scoreboard.html): one row of games that scrolls
-   sideways, oldest on the left. Its height is held before the scores arrive so the page does
-   not jump when they do. */
-.scorebar { display: flex; align-items: stretch; min-height: 64px; background: var(--surface); border-bottom: 1px solid var(--border); font-size: 0.8rem; }
+   sideways, live games first. Tiles are sized to the screen so about four and a half show on a
+   computer and two and a half on a phone, the cut-off one saying there is more. The scrollbar
+   is hidden; the strip still scrolls by swipe, wheel, trackpad and the arrow buttons. Its height
+   is held before the scores arrive so the page does not jump when they do. */
+.scorebar { display: flex; align-items: stretch; min-height: 120px; background: var(--surface); border-bottom: 1px solid var(--border); font-size: 1rem; }
 .scorebar[hidden] { display: none; }
-.sb-scroll { flex: 1; overflow-x: auto; scrollbar-width: thin; scroll-snap-type: x proximity; outline: none; }
+.sb-scroll { flex: 1; overflow-x: auto; scrollbar-width: none; scroll-snap-type: x proximity; outline: none; }
+.sb-scroll::-webkit-scrollbar { display: none; }
 .sb-list { display: flex; height: 100%; }
-.sb-tile { flex: none; display: grid; align-content: center; gap: 2px; width: 112px; padding: 6px 12px; border-right: 1px solid var(--border); color: var(--text); text-decoration: none; scroll-snap-align: start; }
+.sb-tile { flex: none; display: grid; align-content: center; gap: 6px; width: clamp(200px, calc((100vw - 64px) / 4.5), 360px); padding: 12px 20px; border-right: 1px solid var(--border); color: var(--text); text-decoration: none; scroll-snap-align: start; }
 a.sb-tile:hover, a.sb-tile:focus-visible { background: var(--surface-2); }
 a.sb-tile:focus-visible { outline: 2px solid var(--focus); outline-offset: -2px; }
-.sb-label { display: flex; align-items: center; gap: 5px; color: var(--text-muted); font-size: 0.7rem; font-weight: 600; text-transform: uppercase; letter-spacing: 0.04em; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.sb-label { display: flex; align-items: center; gap: 6px; color: var(--text-muted); font-size: 0.8rem; font-weight: 600; text-transform: uppercase; letter-spacing: 0.04em; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .sb-tile.is-live .sb-label { color: var(--negative); }
-.sb-dot { width: 7px; height: 7px; border-radius: 50%; background: var(--negative); flex: none; animation: sb-pulse 1.6s ease-in-out infinite; }
+.sb-dot { width: 9px; height: 9px; border-radius: 50%; background: var(--negative); flex: none; animation: sb-pulse 1.6s ease-in-out infinite; }
 @keyframes sb-pulse { 50% { opacity: 0.3; } }
-.sb-team { display: flex; align-items: center; gap: 6px; color: var(--text-muted); }
+.sb-team { display: flex; align-items: center; gap: 10px; color: var(--text-muted); font-size: 1.05rem; }
 .sb-tile.is-live .sb-team, .sb-tile.is-upcoming .sb-team, .sb-team.is-winner { color: var(--text); font-weight: 700; }
-.sb-logo { display: inline-grid; place-items: center; width: 20px; height: 20px; flex: none; }
-.sb-logo img { width: 20px; height: 20px; object-fit: contain; }
+.sb-logo { display: inline-grid; place-items: center; width: 32px; height: 32px; flex: none; }
+.sb-logo img { width: 32px; height: 32px; object-fit: contain; }
 .sb-code { flex: 1; }
-.sb-score { font-variant-numeric: tabular-nums; }
-.sb-step { flex: none; width: 32px; background: var(--surface); border: 0; color: var(--text-muted); font-size: 1.2rem; cursor: pointer; }
+.sb-score { font-size: 1.2rem; font-weight: 700; font-variant-numeric: tabular-nums; }
+.sb-step { flex: none; width: 32px; background: var(--surface); border: 0; color: var(--text-muted); font-size: 1.4rem; cursor: pointer; }
 .sb-step:first-child { border-right: 1px solid var(--border); }
 .sb-step:last-child { border-left: 1px solid var(--border); }
 .sb-step:hover { color: var(--text); background: var(--surface-2); }
-@media (max-width: 640px) { .sb-step { display: none; } }
+@media (max-width: 640px) {
+  .sb-step { display: none; }
+  .sb-tile { width: calc(100vw / 2.5); padding: 10px 14px; }
+  .sb-team { font-size: 0.95rem; gap: 8px; }
+  .sb-label { font-size: 0.72rem; }
+}
 @media (prefers-reduced-motion: reduce) { .sb-dot { animation: none; } }

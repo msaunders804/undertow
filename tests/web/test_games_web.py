@@ -1,5 +1,6 @@
 """The public games pages, on the two recorded games (210 with play-by-play, 227 a shootout)."""
 
+from datetime import UTC, datetime, timedelta
 from pathlib import Path
 
 import pytest
@@ -171,6 +172,11 @@ def test_front_page_shows_the_latest_review_with_a_photo_and_links_to_it(client)
 
 
 def test_scoreboard_fragment_lists_results_and_links_the_reviews(client):
+    # The strip shows the last week, so bring the two recorded games up to the present.
+    with Session(get_engine()) as s:
+        for game_id, days_ago in ((210, 2), (227, 1)):
+            s.get(Game, game_id).start_utc = datetime.now(UTC) - timedelta(days=days_ago)
+        s.commit()
     strip = client.get("/pwhl/scoreboard")
     assert strip.status_code == 200
     assert "public, max-age=120" in strip.headers["cache-control"]  # nothing live
@@ -178,18 +184,19 @@ def test_scoreboard_fragment_lists_results_and_links_the_reviews(client):
     assert "<html" not in body and 'class="sb-list" data-live="0"' in body
     assert 'class="sb-tile is-final" href="/pwhl/games/210"' in body
     assert 'href="/pwhl/games/227"' in body and "Final/SO" in body
+    assert body.index("/pwhl/games/227") < body.index("/pwhl/games/210")  # newest first
     assert body.count('class="sb-tile') == body.count("sb-tile is-final")
 
 
 def test_scoreboard_is_short_lived_while_a_game_is_on(client):
     with Session(get_engine()) as s:
         game = s.get(Game, 326)
-        game.status, game.status_text = "live", "3rd Period"
+        game.status, game.status_text = "live", "In Progress (16:45 remaining in 3rd)"
         s.commit()
     scoreboard.clear_cache()
     strip = client.get("/pwhl/scoreboard")
     assert "public, max-age=30" in strip.headers["cache-control"]
-    assert 'data-live="1"' in strip.text and "3rd Period" in strip.text
+    assert 'data-live="1"' in strip.text and "3rd 16:45" in strip.text
     assert 'class="sb-tile is-live" role="group"' in strip.text  # no review to open yet
 
 
