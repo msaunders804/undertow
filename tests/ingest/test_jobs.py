@@ -287,6 +287,10 @@ def test_poll_live_fetches_play_by_play_while_a_game_is_played_but_keeps_no_copy
     # Once final, the play-by-play is fetched again and this time its response is kept.
     done = CountingFeed(feed)
     jobs.poll_live(session_factory, done, now=start + timedelta(hours=3))
-    assert done.calls == [("game_summary", (210,)), ("play_by_play", (210,))]
+    # (Other fixture games in the window are polled too; only game 210's calls matter here.)
+    assert [c for c in done.calls if c[1] == (210,)] == [
+        ("game_summary", (210,)),
+        ("play_by_play", (210,)),
+    ]
     with session_factory() as s:
         assert [u for u in s.scalars(select(RawSnapshot.url)).all() if "pxp" in u]

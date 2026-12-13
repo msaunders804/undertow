@@ -89,8 +89,10 @@ def test_live_checks_wait_for_an_ending(loaded):
     assert check(replace(facts, summary=unflagged)).ok("scoring")
     final = replace(facts, summary=unflagged, live=False, result_type="REG")
     assert not check(final).ok("scoring")
-    # Play-by-play a shot behind the box score (fetched a moment later) still draws.
-    behind = replace(facts, shots=facts.shots[:-1])
+    # Play-by-play a few shots off the box score (they are fetched a moment apart) still draws
+    # while live; a finished game allows one shot of difference, not three.
+    drop = [s for s in facts.shots if s.on_goal and s.team_id == facts.home.id][-3:]
+    behind = replace(facts, shots=[s for s in facts.shots if s not in drop])
     assert check(behind).ok("flow")
     assert not check(replace(behind, live=False, result_type="REG")).ok("flow")
 
