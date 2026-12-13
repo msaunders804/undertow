@@ -142,11 +142,24 @@ def _when(shot: Shot) -> str:
 
 
 def _game_length(facts: GameFacts, shots: list[Shot]) -> int:
-    """Seconds on the x axis: three periods, plus overtime when it was played."""
+    """Seconds on the x axis: three periods, plus overtime when it was played (or, in a game
+    being played, once it has begun)."""
     last = max((s.game_seconds for s in shots), default=0)
+    if facts.live:
+        played = max(last, facts.elapsed_seconds or 0)
+        if played <= 3 * PERIOD_SECONDS:
+            return 3 * PERIOD_SECONDS
+        return max(3 * PERIOD_SECONDS + OVERTIME_SECONDS, played)
     if facts.result_type == "REG" and last <= 3 * PERIOD_SECONDS:
         return 3 * PERIOD_SECONDS
     return max(3 * PERIOD_SECONDS + OVERTIME_SECONDS, last)
+
+
+def _live_end(facts: GameFacts, shots: list[Shot]) -> int:
+    """How far into a game being played the lines go: the clock, or the latest shot if the
+    status does not say (never before a shot already drawn)."""
+    last = max((s.game_seconds for s in shots), default=0)
+    return max(last + 1, facts.elapsed_seconds or 0)
 
 
 def _period_marks(length: int, px) -> tuple[list[float], list[Tick]]:
@@ -166,9 +179,12 @@ def flow_chart(facts: GameFacts) -> FlowChart | None:
     if not shots:
         return None
     length = _game_length(facts, shots)
-    # Where each line stops: the final horn, or the overtime goal that ended the game.
+    # Where each line stops: the final horn, the overtime goal that ended the game, or, while
+    # the game is played, the latest moment we know of.
     end = length
-    if facts.result_type == "OT":
+    if facts.live:
+        end = _live_end(facts, shots)
+    elif facts.result_type == "OT":
         end = max(s.game_seconds for s in shots)
     most = max(sum(1 for s in shots if s.team_id == t.id) for t in (facts.away, facts.home))
     top_value = max(10, -(-most // 10) * 10)
@@ -231,9 +247,12 @@ def flow_chart(facts: GameFacts) -> FlowChart | None:
         facts.home.id
     )
     goal_count = len(away.goals) + len(home.goals)
-    summary = "Running count of each team's shots on goal through the game. "
+    summary = "Running count of each team's shots on goal through the game"
+    summary += " so far. " if facts.live else ". "
     if exact:
-        summary += f"{away.name} finished with {away.total} and {home.name} with {home.total}. "
+        verb = "has" if facts.live else "finished with"
+        summary += f"{away.name} {verb} {away.total} and {home.name} {home.total}"
+        summary += " so far. " if facts.live else ". "
     if goal_count:
         summary += "The dot marks the goal." if goal_count == 1 else "Dots mark the goals."
     return FlowChart(
@@ -296,14 +315,15 @@ def _takeaway(facts: GameFacts, gaps: list[int], end: int) -> str:
     (lead, trail), (most, fewest) = ahead, behind
     even = len(gaps) - most - fewest
     rest = "" if not even else f" The other {even} {'was' if even == 1 else 'were'} even."
+    span = "the first" if facts.live else "the game's"
     if most - fewest < SHARED_GAP_MINUTES:
         text = (
-            f"The pressure was shared: {lead.short} had more of it in {most} of the game's "
-            f"{len(gaps)} minutes and {trail.short} in {fewest}.{rest}"
+            f"The pressure {'has been' if facts.live else 'was'} shared: {lead.short} had more "
+            f"of it in {most} of {span} {len(gaps)} minutes and {trail.short} in {fewest}.{rest}"
         )
     else:
         text = (
-            f"{lead.short} had more of the pressure in {most} of the game's {len(gaps)} "
+            f"{lead.short} had more of the pressure in {most} of {span} {len(gaps)} "
             f"minutes, {trail.short} in {fewest}.{rest}"
         )
     length, first, sign = _longest_spell(gaps)
@@ -329,7 +349,9 @@ def _pressure(facts: GameFacts) -> tuple[list[Shot], int, int, list[int]] | None
         return None
     length = _game_length(facts, shots)
     end = length
-    if facts.result_type == "OT":
+    if facts.live:
+        end = _live_end(facts, shots)
+    elif facts.result_type == "OT":
         end = max(s.game_seconds for s in shots) + 1
     gaps = minute_gaps(shots, facts.away.id, end)
     if not any(gaps):
@@ -544,7 +566,8 @@ def shot_map(facts: GameFacts) -> ShotMap | None:
         home_label=f"{facts.home.short} shooting this way",
         away_label=f"{facts.away.short} shooting this way",
         summary=(
-            f"Where each shot on goal was taken from. {facts.home.short} attacked the left "
-            f"end and {facts.away.short} the right end. Filled dots are goals."
+            f"Where each shot on goal was taken from. {facts.home.short} "
+            f"{'is attacking' if facts.live else 'attacked'} the left end and "
+            f"{facts.away.short} the right end. Filled dots are goals."
         ),
     )

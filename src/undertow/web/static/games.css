@@ -323,3 +323,12 @@ table.data .mark-sm:not(:has(img)) { width: auto; height: auto; margin-right: 8p
   .game-hero { padding-bottom: var(--space-6); }
   section.block.after-hero .wrap > h2:first-child { margin-top: var(--space-4); }
 }
+
+/* Gamecast (gamecast.html): the live clock in the middle of the scoreboard, and penalties in
+   the timeline drawn quieter than goals. */
+.tag.gc-live { display: inline-flex; align-items: center; gap: 6px; background: var(--negative); border-color: var(--negative); color: var(--bg); }
+.gc-dot { width: 8px; height: 8px; border-radius: 50%; background: currentColor; animation: gc-pulse 1.6s ease-in-out infinite; }
+@keyframes gc-pulse { 50% { opacity: 0.3; } }
+.gc-penalty { color: var(--text-muted); }
+.gc-penalty .story-team { opacity: 0.8; }
+@media (prefers-reduced-motion: reduce) { .gc-dot { animation: none; } }

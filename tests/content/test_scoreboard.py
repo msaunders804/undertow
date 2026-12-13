@@ -81,7 +81,7 @@ def test_a_live_game_shows_its_score_and_status_then_the_next_day_of_games(loade
     assert states[0] == "live"
     tile = next(t for t in board.tiles if t.state == "live")
     assert (tile.game_id, tile.label, tile.home_score, tile.away_score) == (300, "2nd 4:12", 1, 0)
-    assert tile.href is None and tile.winner is None
+    assert tile.href == "/pwhl/games/300" and tile.winner is None  # the gamecast
     assert board.live
 
     coming = [t for t in board.tiles if t.state == "upcoming"]

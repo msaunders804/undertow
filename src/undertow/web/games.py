@@ -14,7 +14,7 @@ from sqlalchemy import select
 from sqlalchemy.orm import Session
 
 from undertow.config import get_settings
-from undertow.content import game_review, scoreboard, takes
+from undertow.content import game_review, gamecast, scoreboard, takes
 from undertow.content.storylines import TIPS
 from undertow.data import get_session
 from undertow.data.models import ProTeam
@@ -25,6 +25,7 @@ router = APIRouter()
 CACHE = "public, max-age=300"
 SCOREBOARD_CACHE = "public, max-age=120"
 SCOREBOARD_LIVE_CACHE = "public, max-age=30"
+GAMECAST_CACHE = "public, max-age=30"  # the page asks again every minute while the game is on
 
 # Short tags on goals, spelled out under the scoring summary when they appear.
 GOAL_TAGS = {
@@ -116,6 +117,20 @@ def player_ids(review: game_review.GameReview) -> dict[str, int]:
     return ids
 
 
+def player_ids_live(cast: gamecast.Gamecast) -> dict[str, int]:
+    """Name to player id for everyone in a gamecast, for photos beside their names."""
+    ids = {g.name: g.player_id for g in cast.goalies or []}
+    for _, skaters in cast.box or []:
+        ids.update({s.name: s.player_id for s in skaters})
+    for _, moments in cast.periods or []:
+        for m in moments:
+            if m.goal and m.goal.scorer_id:
+                ids.setdefault(m.goal.scorer, m.goal.scorer_id)
+            if m.penalty and m.penalty.player_id:
+                ids.setdefault(m.penalty.player, m.penalty.player_id)
+    return ids
+
+
 def render(request: Request, template: str, status_code: int = 200, **context) -> Response:
     from undertow.web.app import templates  # the app's shared Jinja environment
 
@@ -196,9 +211,30 @@ async def game_page(
     request: Request, game_id: int, session: Session = Depends(get_session)
 ) -> Response:
     def build():
-        return game_review.get_review(session, game_id), team_logos(session)
+        review = game_review.get_review(session, game_id)
+        cast = None if review is not None else gamecast.get(session, game_id)
+        return review, cast, team_logos(session)
 
-    review, logos = await run_in_threadpool(build)
+    review, cast, logos = await run_in_threadpool(build)
+    if cast is not None:
+        # Being played: the gamecast. The same address becomes the review at the final horn.
+        ids = player_ids_live(cast)
+        response = render(
+            request,
+            "gamecast.html",
+            c=cast,
+            logos=logos,
+            ids=ids,
+            goal_tags=[
+                (tag, GOAL_TAGS[tag])
+                for tag in GOAL_TAGS
+                # No game-winner until there is a winner.
+                if tag != "GWG"
+                and any(m.goal and tag in m.goal.tags for _, ms in cast.periods or [] for m in ms)
+            ],
+        )
+        response.headers["Cache-Control"] = GAMECAST_CACHE
+        return response
     if review is None:
         raise HTTPException(status_code=404)
     tags = [

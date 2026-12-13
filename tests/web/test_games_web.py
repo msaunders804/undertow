@@ -8,7 +8,7 @@ from fastapi.testclient import TestClient
 from sqlalchemy import select, text
 from sqlalchemy.orm import Session
 
-from undertow.content import game_review, scoreboard
+from undertow.content import game_review, gamecast, scoreboard
 from undertow.data import get_engine
 from undertow.data.models import Game, SkaterGameStats
 from undertow.fantasy import season_stats
@@ -52,10 +52,12 @@ def client():
     game_review.clear_cache()
     season_stats.clear_cache()
     scoreboard.clear_cache()
+    gamecast.clear_cache()
     yield TestClient(web_app.create_app(), follow_redirects=False)
     game_review.clear_cache()
     season_stats.clear_cache()
     scoreboard.clear_cache()
+    gamecast.clear_cache()
 
 
 def test_games_index_is_public_and_lists_results_with_their_top_storyline(client):
@@ -197,7 +199,7 @@ def test_scoreboard_is_short_lived_while_a_game_is_on(client):
     strip = client.get("/pwhl/scoreboard")
     assert "public, max-age=30" in strip.headers["cache-control"]
     assert 'data-live="1"' in strip.text and "3rd 16:45" in strip.text
-    assert 'class="tk-tile is-live" role="group"' in strip.text  # no review to open yet
+    assert 'class="tk-tile is-live" href="/pwhl/games/326"' in strip.text  # the gamecast
 
 
 def test_scoreboard_slot_is_on_pwhl_pages_and_the_front_page_only(client):
@@ -205,3 +207,31 @@ def test_scoreboard_slot_is_on_pwhl_pages_and_the_front_page_only(client):
     assert 'id="scorebar"' in client.get("/").text
     assert 'id="scorebar"' not in client.get("/share").text
     assert 'id="scorebar"' not in client.get("/about").text
+
+
+def test_a_game_being_played_shows_its_gamecast_then_its_review(client):
+    with Session(get_engine()) as s:
+        game = s.get(Game, 210)
+        game.status, game.status_text = "live", "In Progress (5:00 remaining in 3rd)"
+        s.commit()
+    page = client.get("/pwhl/games/210")
+    assert page.status_code == 200
+    assert "public, max-age=30" in page.headers["cache-control"]
+    body = page.text
+    assert 'id="gamecast"' in body and "3rd 5:00" in body
+    assert "<h1>Toronto at Minnesota</h1>" in body
+    assert "What's happened" in body
+    assert "Penalty: Daryl Watts, hooking" in body and "Toronto on the power play" in body
+    assert "Goal: " in body and "Game flow" in body and "so far" in body
+    assert "Standing out so far" in body and "Box score" in body
+    # Nothing that needs an ending: no review headline, no stars, no decisions, no game-winner.
+    for word in ("beat Minnesota", "Three stars", "No decision", "GWG", "game-winning"):
+        assert word not in body
+
+    with Session(get_engine()) as s:
+        game = s.get(Game, 210)
+        game.status, game.status_text = "final", "Final"
+        s.commit()
+    gamecast.clear_cache()
+    review = client.get("/pwhl/games/210").text
+    assert 'id="gamecast"' not in review and "<h1>Toronto beat Minnesota 2-1</h1>" in review

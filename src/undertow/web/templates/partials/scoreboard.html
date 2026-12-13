@@ -9,7 +9,7 @@
 {%- endmacro %}
 <div class="tk-list" data-live="{{ 1 if board.live else 0 }}">
   {% for t in board.tiles %}
-  {% set said %}{{ t.away.short }} {{ t.away_score if t.away_score is not none else '' }}, {{ t.home.short }} {{ t.home_score if t.home_score is not none else '' }}, {{ t.label }}{% if t.state == "final" and t.href %}: game review{% endif %}{% endset %}
+  {% set said %}{{ t.away.short }} {{ t.away_score if t.away_score is not none else '' }}, {{ t.home.short }} {{ t.home_score if t.home_score is not none else '' }}, {{ t.label }}{% if t.state == "final" and t.href %}: game review{% elif t.state == "live" %}: follow it live{% endif %}{% endset %}
   {% if t.href %}<a class="tk-tile is-{{ t.state }}" href="{{ t.href }}" aria-label="{{ said | trim }}">{% else %}<div class="tk-tile is-{{ t.state }}" role="group" aria-label="{{ said | trim }}">{% endif %}
     <span class="tk-label">{% if t.state == "live" %}<span class="tk-dot" aria-hidden="true"></span>{% endif %}{{ t.label }}</span>
     {{ side(t.away, t.away_score, t.winner == t.away.id) }}

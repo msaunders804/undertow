@@ -65,14 +65,16 @@ def _fetch_games(
     return done
 
 
-def _fetch_play_by_play(session_factory: SessionFactory, feed: Feed, game_ids: list[int]) -> int:
+def _fetch_play_by_play(
+    session_factory: SessionFactory, feed: Feed, game_ids: list[int], keep_raw: bool = True
+) -> int:
     """Fetch each game's shots and penalties in its own transaction. A failure is logged and
     skipped: the box score is what scoring needs, and the catch-up job retries later."""
     done = 0
     for game_id in game_ids:
         try:
             with session_factory() as session:
-                if sync.sync_play_by_play(session, feed, game_id):
+                if sync.sync_play_by_play(session, feed, game_id, keep_raw=keep_raw):
                     done += 1
                 session.commit()
         except Exception:
@@ -116,13 +118,26 @@ def live_game_ids(session: Session, now: datetime) -> list[int]:
 
 
 def poll_live(session_factory: SessionFactory, feed: Feed, now: datetime | None = None) -> str:
-    """Fetch box scores for games in their live window. No-op (no requests) when none are."""
+    """Fetch box scores for games in their live window, and the play-by-play of those being
+    played, for the gamecast's shot map and game flow. No-op (no requests) when none are.
+
+    Live play-by-play replaces the game's shot, penalty, faceoff and hit rows each poll but
+    keeps no copy of the response; the final one is kept when the game goes final."""
     now = now or _now()
     with session_factory() as session:
         ids = live_game_ids(session, now)
     if not ids:
         return "no live games"
-    return f"polled={_fetch_games(session_factory, feed, ids, now)}/{len(ids)}"
+    polled = _fetch_games(session_factory, feed, ids, now)
+    with session_factory() as session:
+        playing = list(
+            session.scalars(select(Game.id).where(Game.id.in_(ids), Game.status == "live"))
+        )
+    detail = f"polled={polled}/{len(ids)}"
+    if playing:
+        fetched = _fetch_play_by_play(session_factory, feed, playing, keep_raw=False)
+        detail += f" play_by_play={fetched}/{len(playing)}"
+    return detail
 
 
 def reconcile_finals(

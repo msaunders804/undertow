@@ -88,7 +88,7 @@ All 120 games of season 8 were fetched and checked (see `undertow.ingest.replay`
 5. Terms of use unchanged: low volume, aggressive caching, identifying User-Agent.
 
 ## Play-by-play findings (all 282 regular-season games of 2024, 2024-25, 2025-26; Nov 12, 2026)
-Request: `feed=gc&tab=pxpverbose&game_id=G` (cached as `pxp_G.json`). Stored in `shot_event` and `penalty_event` (migration 0010); the full response is also in `raw_snapshot`.
+Request: `feed=gc&tab=pxpverbose&game_id=G` (cached as `pxp_G.json`). Fetched for each game being played on every live poll (rows replaced, response not kept), then once more when it goes final (kept). Stored in `shot_event` and `penalty_event` (migration 0010); the full response is also in `raw_snapshot`.
 - **Event types:** `shot` (on net), `blocked_shot`, `goal`, `penaltyshot`, `penalty`, `goalie_change`, `faceoff`, `hit`. **There are no missed-net or wide shots**, so an xG model sees only shots on net and blocked attempts.
 - **Goals appear twice:** as a `shot` carrying `game_goal_id`, and as a `goal` event with the power-play, empty-net and short-handed flags. The parser merges them into one row. Across all games, every goal matched a shot, and goals per team equal box-score skater goals in every game (shootout goals are in neither).
 - **Shots on net per team match box-score shots** in 556 of 564 team-games, and all 564 are within 1.

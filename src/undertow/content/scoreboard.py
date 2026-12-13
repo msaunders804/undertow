@@ -40,7 +40,7 @@ class Tile:
     away_score: int | None  # None before the game starts
     home_score: int | None
     label: str  # "Final/OT", "2nd period", "Sat 7:00 PM ET"
-    href: str | None  # the Game in Review, once there is one
+    href: str | None  # the gamecast while live, the Game in Review once there is one
 
     @property
     def winner(self) -> int | None:
@@ -142,7 +142,9 @@ def build(session: Session, now: datetime | None = None, url_prefix: str = "/pwh
             label = FINAL_TAGS.get(g.result_type or "", "Final")
             href = f"{url_prefix}/games/{g.id}" if g.id in boxed else None
         elif g.status == "live":
-            state, label, href = "live", live_label(g.status_text), None
+            # The gamecast: the same address becomes the review at the final horn.
+            state, label = "live", live_label(g.status_text)
+            href = f"{url_prefix}/games/{g.id}"
         else:
             state, label, href = "upcoming", upcoming_label(g.start_utc, now), None
         shown = state != "upcoming"

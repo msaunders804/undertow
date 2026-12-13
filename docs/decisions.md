@@ -729,3 +729,31 @@ Undertow says it is for newcomers and had nothing that explained the sport. `/pw
 - **Clock:** the feed's live status is "In Progress (16:45 remaining in 3rd)" (seen Dec 13,
   2026), shown as "3rd 16:45", and "End of 2nd" when the clock reads 0:00. Other wording is shown
   as given.
+
+## 2026-12-13: Live gamecast, with play-by-play fetched during games
+
+- **Decision:** a game being played has a page at its usual address, `/pwhl/games/{id}`: the
+  score and clock, a timeline of goals and penalties (newest first), game flow, momentum, the
+  shot map, goalies, team numbers, who is standing out, and the box score. At the final horn
+  the same address serves the Game in Review. The score strip's live boxes link to it. Built by
+  `content/gamecast.py` from `load_facts(..., live=True)`, so the review's code draws both.
+- **Play-by-play while a game is on.** `poll_live` now also fetches the play-by-play of each
+  game being played, one more request per live game every 90 seconds (Megan's call, for the
+  live shot map and game flow). Its rows (shots, penalties, faceoffs, hits) are replaced each
+  poll, but the response is **not** saved to `raw_snapshot`: each is a longer copy of the last,
+  about 4 to 5 MB a game in all. The final one is fetched and kept when the game goes final, as
+  before, and the +6 h and +24 h re-fetches still run. Nothing else reads these rows for a game
+  that is not final (checked: only `content/game_facts.py` reads them).
+- **Live checks:** the review's cross-checks run in a live mode that skips what needs an ending
+  (a tie, one game-winning goal, the shootout) and does not compare play-by-play counts with
+  the box score, which is fetched a moment earlier. A section that fails is still hidden.
+- **Nothing needing an ending is shown live:** no headline, three stars, goalie decisions or
+  game-winning goal tag, and no storylines yet (present-tense ones are a later step). No
+  fantasy points.
+- **Fresh:** the page is cached for 30 seconds (20 in memory) and fetches itself every minute,
+  swapping in the new numbers and keeping open sections open. Charts stop at the clock, worked
+  out from the box score's status ("In Progress (16:45 remaining in 3rd)").
+- **Shared markup:** the charts, team numbers and box score sections moved to
+  `partials/game_parts.html`, used by both pages. The score strip's classes became `tk-`
+  because the review's scoreboard already used `sb-`.
+

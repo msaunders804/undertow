@@ -1,0 +1,148 @@
+{% extends "base.html" %}
+{% from "partials/help.html" import help %}
+{% from "partials/marks.html" import logo, face %}
+{% from "partials/game_parts.html" import flow_section, momentum_section, shot_map_section, team_numbers_section, box_section with context %}
+{% block title %}Live: {{ c.away.short }} {{ c.away_goals }}, {{ c.home.short }} {{ c.home_goals }} | Undertow Sports{% endblock %}
+{% block description %}{{ c.away.name }} at {{ c.home.name }}, live: the score, every goal and penalty, and the shots so far.{% endblock %}
+{% block head_extra %}
+  <meta name="robots" content="noindex">
+  <link rel="stylesheet" href="/static/stats.css?v={{ v }}">
+  <link rel="stylesheet" href="/static/games.css?v={{ v }}">
+  <script src="/static/help.js?v={{ v }}" defer></script>
+{% endblock %}
+{% macro side(team, goals, ahead, where) %}
+<div class="sb-side{% if ahead %} won{% endif %}">
+  {{ logo(team, logos, "xl") }}
+  <span class="sb-name">{{ team.short }}<small>{{ where }}</small></span>
+  <span class="sb-goals">{{ goals }}</span>
+</div>
+{% endmacro %}
+{% block content %}
+{# The page asks for itself again every minute and swaps this in; when the game is over the
+   address serves the Game in Review, which has no #gamecast, and the page reloads into it. #}
+<div id="gamecast">
+<section class="game-hero">
+  <div class="wave" aria-hidden="true">
+    <svg class="w3" viewBox="0 0 1440 320" preserveAspectRatio="none"><path d="M0,220 C240,170 480,270 720,220 C960,170 1200,270 1440,220 L1440,320 L0,320 Z"/></svg>
+    <svg class="w2" viewBox="0 0 1440 320" preserveAspectRatio="none"><path d="M0,160 C240,100 480,220 720,160 C960,100 1200,220 1440,160 L1440,320 L0,320 Z"/></svg>
+    <svg class="w1" viewBox="0 0 1440 320" preserveAspectRatio="none"><path d="M0,200 C240,140 480,260 720,200 C960,140 1200,260 1440,200 L1440,320 L0,320 Z"/></svg>
+  </div>
+  <div class="wrap review">
+    <a class="crumb-back" href="/pwhl/games">‹ All games</a>
+    <p class="eyebrow">PWHL · Live · {{ c.day }}</p>
+    <h1>{{ c.away.short }} at {{ c.home.short }}</h1>
+    <div class="scoreboard" aria-label="Score so far" aria-live="polite">
+      {{ side(c.away, c.away_goals, c.leader and c.leader.id == c.away.id, "Away") }}
+      <span class="sb-mid"><span class="tag solid gc-live"><span class="gc-dot" aria-hidden="true"></span>{{ c.clock }}</span></span>
+      {{ side(c.home, c.home_goals, c.leader and c.leader.id == c.home.id, "Home") }}
+    </div>
+    <p class="sb-meta">
+      <span>{{ c.venue }}{% if c.location %}, {{ c.location }}{% endif %}</span>
+      {% if c.updated %}<span>Updated {{ c.updated }}. This page refreshes itself every minute.</span>{% endif %}
+    </p>
+  </div>
+</section>
+<section class="block after-hero">
+  <div class="wrap review">
+
+    {% if c.periods %}
+    <h2 class="squiggle">What's happened</h2>
+    {% for name, moments in c.periods %}
+    <h3 class="period">{{ name }}</h3>
+    {% if moments %}
+    <ol class="goals gc-moments">
+      {% for m in moments %}
+      {% if m.goal %}{% set g = m.goal %}
+      <li class="gc-goal">
+        <span class="g-time">{{ g.time }}</span>
+        <span class="g-main">{{ face(ids.get(g.scorer), g.scorer, "sm") }}<span class="story-team">{{ m.team.code }}</span> <strong>Goal: {{ g.scorer }}</strong>{% for tag in g.tags if tag != "GWG" %} <span class="tag small">{{ tag }}</span>{% endfor %}
+          <span class="g-assists muted">{% if g.assists %}Assisted by {{ g.assists | join(" and ") }}{% else %}No assist{% endif %}</span></span>
+        <span class="g-score">{{ c.away.code }} {{ g.away_score }}, {{ c.home.code }} {{ g.home_score }}</span>
+      </li>
+      {% else %}{% set p = m.penalty %}
+      <li class="gc-penalty">
+        <span class="g-time">{{ p.time }}</span>
+        <span class="g-main"><span class="story-team">{{ m.team.code }}</span> Penalty: {% if p.player %}{{ p.player }}{% else %}bench{% endif %}, {{ p.infraction | lower if p.infraction else "penalty" }}
+          <span class="g-assists muted">{{ p.minutes }} minutes{% if p.power_play %}; {{ (c.home if m.team.id == c.away.id else c.away).short }} on the power play{% endif %}</span></span>
+      </li>
+      {% endif %}
+      {% endfor %}
+    </ol>
+    {% else %}
+    <p class="muted">No goals or penalties yet.</p>
+    {% endif %}
+    {% endfor %}
+    {% if goal_tags %}
+    <p class="muted fine">{% for tag, meaning in goal_tags %}<strong>{{ tag }}</strong>: {{ meaning }}.{% if not loop.last %} {% endif %}{% endfor %}</p>
+    {% endif %}
+    {% else %}
+    <p class="muted">The details of this game are on their way. The score above is the latest we have.</p>
+    {% endif %}
+
+    {% if c.flow %}{{ flow_section(c.flow, so_far=True) }}{% endif %}
+    {% if c.momentum %}{{ momentum_section(c.momentum, c.away, c.home, so_far=True) }}{% endif %}
+    {% if c.shot_map %}{{ shot_map_section(c.shot_map, c.away, c.home) }}{% endif %}
+
+    {% if c.goalies %}
+    <h2 class="squiggle">Goalies</h2>
+    <div class="table-scroll fit">
+      <table class="data">
+        <thead><tr><th scope="col">Goalie</th><th class="num" scope="col">Saves</th><th class="num" scope="col">Save %{{ help(tips.save_pct, "right") }}</th></tr></thead>
+        <tbody>
+          {% for g in c.goalies %}
+          <tr><th scope="row">{{ g.name }} <span class="muted">{{ c.home.code if g.team_id == c.home.id else c.away.code }}</span></th><td class="num">{{ g.saves }} of {{ g.shots_against }}</td><td class="num">{{ g.save_pct_text }}</td></tr>
+          {% endfor %}
+        </tbody>
+      </table>
+    </div>
+    {% endif %}
+
+    {% if c.team_stats %}{{ team_numbers_section(c.team_stats, c.period_labels) }}{% endif %}
+
+    {% if c.standouts and (c.standouts[0][1] or c.standouts[1][1]) %}
+    <h2 class="squiggle">Standing out so far{{ help(tips.standouts) }}</h2>
+    <div class="two-up">
+      {% for team, picks in c.standouts %}{% if picks %}
+      <div class="panel">
+        <h3>{{ logo(team, logos, "sm") }} {{ team.name }}</h3>
+        <ul class="plain">
+          {% for p in picks %}<li class="with-face">{{ face(ids.get(p.name), p.name, "sm") }}<strong>{{ p.name }}</strong>{% if p.pos in ("F", "D") %} <span class="muted">{{ "Forward" if p.pos == "F" else "Defender" }}</span>{% endif %}<span class="muted block">{{ p.line }}</span></li>{% endfor %}
+        </ul>
+      </div>
+      {% endif %}{% endfor %}
+    </div>
+    {% endif %}
+
+    {% if c.box %}{{ box_section(c.box) }}{% endif %}
+
+    <p class="muted fine">Live numbers come from the league's public data feed, checked about every 90 seconds, and can trail the arena by a minute or two. If a section is missing, its numbers do not add up yet. Undertow is an independent fan project and is not affiliated with the PWHL.</p>
+  </div>
+</section>
+</div>
+<script>
+  /* Every minute, fetch this page again and swap in the new numbers. Open details and the
+     reader's place on the page are kept. When the game ends the address serves the review. */
+  (function () {
+    var open = function () {
+      return Array.prototype.map.call(document.querySelectorAll("#gamecast details[open] summary"), function (s) { return s.textContent; });
+    };
+    function refresh() {
+      if (document.hidden) { setTimeout(refresh, 60000); return; }
+      fetch(location.pathname, { credentials: "omit", cache: "no-store" })
+        .then(function (r) { return r.ok ? r.text() : Promise.reject(r.status); })
+        .then(function (html) {
+          var next = new DOMParser().parseFromString(html, "text/html").getElementById("gamecast");
+          if (!next) { location.reload(); return; }
+          var keep = open();
+          document.getElementById("gamecast").innerHTML = next.innerHTML;
+          document.querySelectorAll("#gamecast details summary").forEach(function (s) {
+            if (keep.indexOf(s.textContent) >= 0) s.parentNode.setAttribute("open", "");
+          });
+        })
+        .catch(function () {})
+        .then(function () { setTimeout(refresh, 60000); });
+    }
+    setTimeout(refresh, 60000);
+  })();
+</script>
+{% endblock %}
