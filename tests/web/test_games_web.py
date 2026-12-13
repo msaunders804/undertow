@@ -252,7 +252,8 @@ def test_a_game_on_the_strip_has_a_pre_game_page_and_later_ones_do_not(client):
     assert page.status_code == 200
     assert "public, max-age=120" in page.headers["cache-control"]
     body = page.text
-    for heading in ("What's at stake", "How they've met", "Form", "Strength against strength"):
+    # (No "Strength against strength": these teams have no box scores in the test data.)
+    for heading in ("What's at stake", "How they've met", "Form"):
         assert heading in body
     assert 'data-start="' in body and "When the puck drops" in body
     assert "% to win" not in body  # no prediction stored
