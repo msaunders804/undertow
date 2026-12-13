@@ -342,3 +342,8 @@ table.data .mark-sm:not(:has(img)) { width: auto; height: auto; margin-right: 8p
 .pg-res.pg-otl { border: 1px solid var(--border); }
 .pg-fold { margin-top: var(--space-6); }
 .pg-fold > summary { font-weight: 700; }
+
+/* Connections between the players in a game */
+.cx-list li { align-items: flex-start; }
+.cx-note { display: block; margin-top: 2px; font-weight: 600; }
+.cx-source { display: block; margin-top: 2px; }

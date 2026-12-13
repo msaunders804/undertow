@@ -2,12 +2,13 @@
    gamecast once the game starts. Import "with context" (uses `tips`, `logos`, `help`). #}
 {% from "partials/help.html" import help %}
 {% from "partials/marks.html" import logo, face %}
+{% from "partials/connections.html" import connections_section %}
 
 {% macro meeting_line(m, this_id=none) -%}
 {% if m.reviewed %}<a href="/pwhl/games/{{ m.game_id }}">{{ m.score }}</a>{% else %}{{ m.score }}{% endif %} <span class="muted">{{ m.day.strftime("%b") }} {{ m.day.day }}, {{ m.day.year }}{% if m.playoff %} · playoffs{% endif %}</span>
 {%- endmacro %}
 
-{% macro pregame_sections(p, chance=none, changers=none, odds={}) %}
+{% macro pregame_sections(p, chance=none, changers=none, odds={}, links=()) %}
 <h2 class="squiggle">What's at stake</h2>
 {% if p.series %}
 <p class="pg-lead">{{ p.series.text }}{% if p.series.stakes %} {{ p.series.stakes }}{% endif %}</p>
@@ -30,6 +31,8 @@
 {% if chance %}
 <p>Before the game, our numbers give <strong>{{ p.away.short }} {{ chance[0] }}%</strong> and <strong>{{ p.home.short }} {{ chance[1] }}%</strong> to win. Think weather forecast, not promise. <a href="/how-predictions-work">How we work it out</a>.</p>
 {% endif %}
+
+{{ connections_section(links) }}
 
 <h2 class="squiggle">How they've met</h2>
 {% if p.last_meeting %}

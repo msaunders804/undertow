@@ -1,0 +1,14 @@
+{# Storylines between the players in a game (content/connections.py). #}
+{% from "partials/marks.html" import face %}
+
+{% macro connections_section(items) %}
+{% if items %}
+<h2 class="squiggle">Connections</h2>
+<p class="muted">Former teams, old teammates and other links between the players in this game.</p>
+<ul class="plain cx-list">
+  {% for c in items %}
+  <li class="with-face">{{ face(c.player_ids[0], c.subject or "? ?", "sm") }}<span>{{ c.text }}{% if c.note %} <strong class="cx-note">{{ c.note }}</strong>{% endif %}{% if c.source %} <span class="muted small cx-source">From the {{ c.source }}.</span>{% endif %}</span></li>
+  {% endfor %}
+</ul>
+{% endif %}
+{% endmacro %}

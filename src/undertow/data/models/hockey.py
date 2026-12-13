@@ -267,3 +267,33 @@ class IceEvent(Base):
     y: Mapped[int | None] = mapped_column(Integer)
 
     __table_args__ = (UniqueConstraint("game_id", "seq", name="uq_ice_event_game_seq"),)
+
+
+class RosterSpot(Base):
+    """A player on a team's roster in a season, as the league's roster feed listed them. Kept
+    for every season, so a player who never got into a game (a backup goalie) still counts as
+    having been on that team. Filled by the roster sync; past seasons by a one-off backfill."""
+
+    __tablename__ = "roster_spot"
+
+    season_id: Mapped[int] = mapped_column(ForeignKey("season.id"), primary_key=True)
+    team_id: Mapped[int] = mapped_column(ForeignKey("pro_team.id"), primary_key=True)
+    player_id: Mapped[int] = mapped_column(ForeignKey("player.id"), primary_key=True)
+    position: Mapped[str | None] = mapped_column(String(1))
+    seen_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now())
+
+    __table_args__ = (Index("ix_roster_spot_player", "player_id"),)
+
+
+class PlayerBio(Base):
+    """What the league's player profile says about a player beyond the roster: birthplace,
+    nationality, and the league-written bio as plain text, one item per line. Read for storylines
+    (`content/connections.py`). Refreshed weekly by the worker."""
+
+    __tablename__ = "player_bio"
+
+    player_id: Mapped[int] = mapped_column(ForeignKey("player.id"), primary_key=True)
+    fetched_at: Mapped[datetime] = mapped_column(DateTime(timezone=True))
+    birth_place: Mapped[str] = mapped_column(String(200), default="")
+    nationality: Mapped[str] = mapped_column(String(60), default="")
+    bio: Mapped[str] = mapped_column(Text, default="")

@@ -11,7 +11,7 @@ FIXTURES = Path(__file__).parent.parent / "fixtures" / "hockeytech"
 
 TABLES = (
     "shot_event, penalty_event, skater_game_stats, goalie_game_stats, game, player, "
-    "pro_team, season, raw_snapshot, job_run"
+    "pro_team, season, raw_snapshot, job_run, roster_spot, player_bio"
 )
 
 
@@ -30,6 +30,7 @@ def feed() -> FixtureFeed:
             "game:210": "gamesummary_210_reg.json",
             "game:227": "gamesummary_227_so.json",
             "pxp:210": "pxp_210.json",
+            "player:52": "player_52.json",
         },
     )
 

@@ -11,7 +11,15 @@ from datetime import UTC, datetime, timedelta
 from sqlalchemy import or_, select
 from sqlalchemy.orm import Session
 
-from undertow.data.models import Game, IceEvent, JobRun, ShotEvent
+from undertow.data.models import (
+    Game,
+    IceEvent,
+    JobRun,
+    PlayerBio,
+    RosterSpot,
+    Season,
+    ShotEvent,
+)
 from undertow.data.models.competition import PWHL_ID
 from undertow.ingest import store, sync
 from undertow.ingest.feed import Feed, play_by_play_urls
@@ -285,3 +293,73 @@ def run_job(session_factory: SessionFactory, name: str, fn: Callable[[], str]) -
     except Exception:
         log.exception("could not record job_run for %s", name)
     return ok
+
+
+# Past rosters: at most this many roster requests a run (about 30 are needed once, in all).
+ROSTER_HISTORY_LIMIT = 40
+# Player profiles: refreshed weekly, at most this many requests a run (the job runs hourly, so
+# about 200 current players are fetched within a few hours of a deploy, then spread out).
+BIO_MAX_AGE = timedelta(days=7)
+BIO_LIMIT = 40
+
+
+def backfill_roster_history(
+    session_factory: SessionFactory, feed: Feed, season_ids: list[int]
+) -> str:
+    """Store the rosters of past seasons (`roster_spot`), once: a team in a season with games
+    but no roster rows is fetched. History only: nobody's current team or status changes.
+    Makes no requests once every past season is filled."""
+    with session_factory() as session:
+        filled = set(session.execute(select(RosterSpot.season_id, RosterSpot.team_id)).all())
+        rows = session.execute(
+            select(Game.season_id, Game.home_team_id, Game.away_team_id)
+            .join(Season, Season.id == Game.season_id)
+            .where(Game.competition_id == PWHL_ID, Game.season_id.not_in(season_ids))
+            .distinct()
+        ).all()
+    wanted = sorted(
+        {(s, t) for s, h, a in rows for t in (h, a)} - filled, key=lambda x: (-x[0], x[1])
+    )
+    done = 0
+    for season_id, team_id in wanted[:ROSTER_HISTORY_LIMIT]:
+        try:
+            with session_factory() as session:
+                sync.sync_roster(session, feed, team_id, season_id, history_only=True)
+                session.commit()
+                done += 1
+        except Exception:
+            log.exception("past roster failed for team %s season %s", team_id, season_id)
+    return f"rosters={done}/{len(wanted)}"
+
+
+def refresh_player_bios(
+    session_factory: SessionFactory, feed: Feed, season_ids: list[int], now: datetime | None = None
+) -> str:
+    """Fetch the league profile of each player on a current roster whose bio is missing or a
+    week old, oldest first. Makes no requests when all are fresh."""
+    now = now or _now()
+    if not season_ids:
+        return "no seasons"
+    with session_factory() as session:
+        stale = list(
+            session.scalars(
+                select(RosterSpot.player_id)
+                .outerjoin(PlayerBio, PlayerBio.player_id == RosterSpot.player_id)
+                .where(
+                    RosterSpot.season_id.in_(season_ids),
+                    or_(PlayerBio.fetched_at.is_(None), PlayerBio.fetched_at < now - BIO_MAX_AGE),
+                )
+                .group_by(RosterSpot.player_id, PlayerBio.fetched_at)
+                .order_by(PlayerBio.fetched_at.asc().nulls_first(), RosterSpot.player_id)
+            )
+        )
+    done = 0
+    for player_id in stale[:BIO_LIMIT]:
+        try:
+            with session_factory() as session:
+                if sync.sync_player_bio(session, feed, player_id, season_ids[-1], now):
+                    done += 1
+                session.commit()
+        except Exception:
+            log.exception("player profile failed for player %s", player_id)
+    return f"bios={done}/{len(stale)}"

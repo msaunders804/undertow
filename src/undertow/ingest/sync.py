@@ -4,15 +4,17 @@ Each function takes a Session and commits nothing; the caller owns the transacti
 """
 
 import logging
+from datetime import datetime
 
 from sqlalchemy.orm import Session
 
-from undertow.data.models import Game
+from undertow.data.models import Game, Player
 from undertow.ingest import store
 from undertow.ingest.feed import Feed
 from undertow.ingest.parsing import (
     parse_box_score,
     parse_play_by_play,
+    parse_player_profile,
     parse_roster,
     parse_schedule,
     parse_seasons,
@@ -35,11 +37,38 @@ def sync_teams(session: Session, feed: Feed, season_id: int) -> list[int]:
     return [t.id for t in teams]
 
 
-def sync_roster(session: Session, feed: Feed, team_id: int, season_id: int) -> int:
+def sync_roster(
+    session: Session, feed: Feed, team_id: int, season_id: int, history_only: bool = False
+) -> int:
+    """Store a team's roster for a season and remember who was on it (`roster_spot`).
+
+    `history_only`, for a past season: the players' current team, jersey and status are left
+    alone (a missing player gets an inactive bare row), so an old roster never moves anyone."""
     _, payload = store.save_snapshot(session, feed.roster(team_id, season_id))
     players = parse_roster(payload)
-    store.upsert_roster_players(session, players)
+    if history_only:
+        store.ensure_players(session, players, history_only=True)
+    else:
+        store.upsert_roster_players(session, players)
+    store.upsert_roster_spots(session, season_id, team_id, players)
     return len(players)
+
+
+def sync_player_bio(
+    session: Session, feed: Feed, player_id: int, season_id: int, now: datetime | None = None
+) -> bool:
+    """Fetch one player's league profile and keep the parts storylines use. The response
+    (about 40 KB, mostly the league's page furniture) is not kept: only the parsed bio is."""
+    if session.get(Player, player_id) is None:
+        return False
+    raw = feed.player_profile(player_id, season_id)
+    payload = strip_jsonp(raw.body)
+    if not isinstance(payload, dict):
+        return False
+    store.upsert_player_bio(
+        session, parse_player_profile(payload, player_id), now or raw.fetched_at
+    )
+    return True
 
 
 def sync_schedule(session: Session, feed: Feed, season_id: int) -> int:

@@ -17,7 +17,7 @@ Probed Oct 12, 2026 with ~25 requests total, 2 s apart, User-Agent `UndertowSpor
 | Teams | `feed=modulekit&view=teamsbyseason&season_id=N` | `teams_2026-27.json` |
 | Schedule | `feed=modulekit&view=schedule&season_id=N` | `schedule_*.json` |
 | Roster (per team) | `feed=modulekit&view=roster&team_id=T&season_id=N` | `roster_bos_*.json` |
-| Player bio/career | `feed=statviewfeed&view=player&player_id=P&season_id=N&site_id=0&lang=en` | `player_52.json` |
+| Player bio/career | `feed=statviewfeed&view=player&player_id=P&season_id=N&site_id=0&lang=en` | `player_52.json`. Used weekly per current player for birthplace, nationality and the bio (`info.bio`, an HTML list); the response is not stored. |
 | **Box score (primary)** | `feed=statviewfeed&view=gameSummary&game_id=G` | `gamesummary_*.json` |
 | Game summary (alt.) | `feed=gc&tab=gamesummary&game_id=G` | `gc_gamesummary_210.json` |
 | Play-by-play | `feed=gc&tab=pxpverbose&game_id=G` | `pxp_210.json` |

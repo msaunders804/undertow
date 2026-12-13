@@ -13,7 +13,7 @@ FIXTURES = Path(__file__).parent.parent / "fixtures" / "hockeytech"
 
 TABLES = (
     "shot_event, penalty_event, skater_game_stats, goalie_game_stats, game, player, "
-    "pro_team, season, raw_snapshot, job_run"
+    "pro_team, season, raw_snapshot, job_run, roster_spot, player_bio"
 )
 
 

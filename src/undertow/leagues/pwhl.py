@@ -98,6 +98,24 @@ def register_jobs(scheduler, settings, feed=NO_FEED) -> None:
         timezone=EASTERN,
         next_run_time=datetime.now(UTC),
     )
+    # Storylines: past rosters (once, about 30 requests) and player profiles (weekly, about 200
+    # requests spread over hourly runs). Both make no requests when nothing is missing or stale.
+    add(
+        lambda: jobs.backfill_roster_history(sf, feed, season_ids),
+        "roster_history",
+        "cron",
+        hour=5,
+        minute=30,
+        timezone=EASTERN,
+        next_run_time=datetime.now(UTC),
+    )
+    add(
+        lambda: jobs.refresh_player_bios(sf, feed, season_ids),
+        "player_bios",
+        "interval",
+        hours=1,
+        next_run_time=datetime.now(UTC),
+    )
     add(lambda: jobs.poll_live(sf, feed), "poll_live", "interval", seconds=90)
     add(lambda: jobs.reconcile_finals(sf, feed), "reconcile_finals", "interval", minutes=30)
 
