@@ -224,6 +224,11 @@ def upsert_box_score(session: Session, box: BoxScoreDTO, history_only: bool = Fa
     game.status = box.status.value
     game.status_text = box.status_text
     game.result_type = box.result_type.value if box.result_type else None
+    # The schedule (synced overnight) is otherwise the only source of the score, so without this
+    # a game finished today would show 0-0 until the next morning.
+    if box.home_goals is not None and box.away_goals is not None:
+        game.home_goals = box.home_goals
+        game.away_goals = box.away_goals
 
     for model, rows in (
         (SkaterGameStats, [asdict(s) for s in box.skaters]),

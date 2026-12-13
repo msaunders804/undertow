@@ -98,6 +98,8 @@ def test_box_score_shootout_game():
     assert goalies[85].toi_seconds == 0 and goalies[85].decision is None
     # Shootout goals are excluded from skater goals: only regulation/OT goals count.
     assert sum(s.goals for s in box.skaters) == 2
+    # The team score includes the shootout winner's +1, matching the schedule's goal counts.
+    assert (box.home_goals, box.away_goals) == (1, 2)
 
 
 def test_box_score_goalie_decision_is_one_per_goalie_even_with_many_stints():

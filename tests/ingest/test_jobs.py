@@ -55,6 +55,23 @@ def test_poll_live_fetches_games_in_window_and_stamps_final_at(session_factory, 
         assert s.get(GoalieGameStats, (227, 28)).decision == "W"
 
 
+def test_poll_live_sets_the_score_before_the_schedule_catches_up(session_factory, feed, seeded):
+    # Same day: the schedule was fetched before puck drop, so it still says 0-0.
+    with session_factory() as s:
+        g = s.get(Game, 227)
+        g.status, g.status_text, g.result_type, g.home_goals, g.away_goals = (
+            "scheduled",
+            "",
+            None,
+            0,
+            0,
+        )
+        s.commit()
+    jobs.poll_live(session_factory, feed, now=seeded + timedelta(hours=2))
+    g = game(session_factory)
+    assert (g.home_goals, g.away_goals) == (1, 2)
+
+
 def test_poll_live_window_excludes_finished_and_old_games(session_factory, feed, seeded):
     jobs.poll_live(session_factory, feed, now=seeded + timedelta(hours=2))
     with session_factory() as s:
