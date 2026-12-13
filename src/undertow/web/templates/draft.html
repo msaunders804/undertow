@@ -7,6 +7,7 @@
   <link rel="stylesheet" href="/static/draft.css?v={{ v }}">
 {% endblock %}
 
+{% block scoreboard %}{% endblock %}
 {% block header %}
 <header class="dr-top">
   <a class="dr-exit" href="{% if previews_enabled %}/preview/league{% elif nav_user %}/home{% else %}/{% endif %}">‹ Exit</a>

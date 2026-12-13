@@ -7,7 +7,7 @@ from fastapi.testclient import TestClient
 from sqlalchemy import select, text
 from sqlalchemy.orm import Session
 
-from undertow.content import game_review
+from undertow.content import game_review, scoreboard
 from undertow.data import get_engine
 from undertow.data.models import Game, SkaterGameStats
 from undertow.fantasy import season_stats
@@ -50,9 +50,11 @@ def client():
         s.commit()
     game_review.clear_cache()
     season_stats.clear_cache()
+    scoreboard.clear_cache()
     yield TestClient(web_app.create_app(), follow_redirects=False)
     game_review.clear_cache()
     season_stats.clear_cache()
+    scoreboard.clear_cache()
 
 
 def test_games_index_is_public_and_lists_results_with_their_top_storyline(client):
@@ -166,3 +168,32 @@ def test_front_page_shows_the_latest_review_with_a_photo_and_links_to_it(client)
     assert "Last time out" in body and 'href="/pwhl/games/' in body
     assert "assets.leaguestat.com/pwhl/" in body  # team marks or a player photo
     assert "Where to next?" in body
+
+
+def test_scoreboard_fragment_lists_results_and_links_the_reviews(client):
+    strip = client.get("/pwhl/scoreboard")
+    assert strip.status_code == 200
+    assert "public, max-age=120" in strip.headers["cache-control"]  # nothing live
+    body = strip.text
+    assert "<html" not in body and 'class="sb-list" data-live="0"' in body
+    assert 'class="sb-tile is-final" href="/pwhl/games/210"' in body
+    assert 'href="/pwhl/games/227"' in body and "Final/SO" in body
+    assert body.count('class="sb-tile') == body.count("sb-tile is-final")
+
+
+def test_scoreboard_is_short_lived_while_a_game_is_on(client):
+    with Session(get_engine()) as s:
+        game = s.get(Game, 326)
+        game.status, game.status_text = "live", "3rd Period"
+        s.commit()
+    scoreboard.clear_cache()
+    strip = client.get("/pwhl/scoreboard")
+    assert "public, max-age=30" in strip.headers["cache-control"]
+    assert 'data-live="1"' in strip.text and "3rd Period" in strip.text
+    assert 'class="sb-tile is-live" role="group"' in strip.text  # no review to open yet
+
+
+def test_scoreboard_slot_is_on_pwhl_pages_and_the_front_page_only(client):
+    assert 'id="scorebar" data-src="/pwhl/scoreboard"' in client.get("/pwhl/games").text
+    assert 'id="scorebar"' in client.get("/").text
+    assert 'id="scorebar"' not in client.get("/share").text

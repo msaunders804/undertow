@@ -14,7 +14,7 @@ from sqlalchemy import select
 from sqlalchemy.orm import Session
 
 from undertow.config import get_settings
-from undertow.content import game_review, takes
+from undertow.content import game_review, scoreboard, takes
 from undertow.content.storylines import TIPS
 from undertow.data import get_session
 from undertow.data.models import ProTeam
@@ -23,6 +23,8 @@ from undertow.predict import read as predictions
 
 router = APIRouter()
 CACHE = "public, max-age=300"
+SCOREBOARD_CACHE = "public, max-age=120"
+SCOREBOARD_LIVE_CACHE = "public, max-age=30"
 
 # Short tags on goals, spelled out under the scoring summary when they appear.
 GOAL_TAGS = {
@@ -169,6 +171,24 @@ async def games_page(
         kickers=KICKERS,
         result_labels=RESULT_LABELS,
     )
+
+
+@router.get("/scoreboard", response_class=HTMLResponse, include_in_schema=False)
+async def scoreboard_strip(request: Request, session: Session = Depends(get_session)) -> Response:
+    """The score strip every PWHL page loads into its top: an HTML fragment, not a page.
+
+    Pages are cached for minutes, so the strip comes separately and is cached for seconds while
+    a game is on; the page's script asks again every minute until no game is live.
+    """
+    from undertow.web.app import templates
+
+    board, logos = await run_in_threadpool(lambda: (scoreboard.get(session), team_logos(session)))
+    response = templates.TemplateResponse(
+        request, "partials/scoreboard.html", {"board": board, "logos": logos}
+    )
+    response.headers["Cache-Control"] = SCOREBOARD_LIVE_CACHE if board.live else SCOREBOARD_CACHE
+    response.headers["X-Robots-Tag"] = "noindex"
+    return response
 
 
 @router.get("/games/{game_id}", response_class=HTMLResponse)
