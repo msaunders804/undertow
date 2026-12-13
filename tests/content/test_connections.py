@@ -341,3 +341,22 @@ def test_build_finds_a_backup_goalie_facing_last_seasons_team(db):
     texts = [c.text for c in found]
     assert "Sandra Abstreiter was Montréal's backup goalie last season (1 game)." in texts[1]
     assert texts[0] == "Ann Skater turns 25 today."
+
+
+def test_playoffs_count_as_the_season_they_end():
+    seasons = {
+        1: Season(id=1, name="2024 Regular Season", is_playoff=False),
+        2: Season(id=2, name="2024 Playoffs", is_playoff=True),
+        5: Season(id=5, name="2024-25 Regular Season", is_playoff=False),
+        6: Season(id=6, name="2025 Playoffs", is_playoff=True),
+        8: Season(id=8, name="2025-26 Regular Season", is_playoff=False),
+        9: Season(id=9, name="2026 Playoffs", is_playoff=True),
+    }
+    assert cx.labels_by_id(seasons) == {
+        1: "2024",
+        2: "2024",
+        5: "2024-25",
+        6: "2024-25",
+        8: "2025-26",
+        9: "2025-26",
+    }

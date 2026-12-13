@@ -192,6 +192,21 @@ def season_label(name: str) -> str:
     return f"{m.group(1)}-{m.group(2)[-2:]}" if m.group(2) else m.group(1)
 
 
+def labels_by_id(seasons: dict) -> dict[int, str]:
+    """Each season's label, with a playoff season under the regular season it ends: the
+    feed names them '2026 Playoffs' after '2025-26 Regular Season', so '2026' becomes
+    '2025-26'. The first season ('2024') has a one-year name for both."""
+    regular = {season_label(s.name) for s in seasons.values() if not s.is_playoff}
+    out = {}
+    for sid, s in seasons.items():
+        label = season_label(s.name)
+        if s.is_playoff and label not in regular and label.isdigit():
+            year = int(label)
+            label = f"{year - 1}-{str(year)[-2:]}"
+        out[sid] = label
+    return out
+
+
 def is_preseason(name: str) -> bool:
     return bool(re.search(r"pre-?\s?season", name, re.I))
 
@@ -639,13 +654,14 @@ def _stints(
 ) -> dict[int, dict[tuple[str, int], list[int]]]:
     """player -> (label, team) -> [games, points], from rosters and box scores before the game."""
     out: dict[int, dict[tuple[str, int], list[int]]] = defaultdict(dict)
+    labels = labels_by_id(seasons)
     for pid, sid, tid in session.execute(
         select(RosterSpot.player_id, RosterSpot.season_id, RosterSpot.team_id).where(
             RosterSpot.player_id.in_(ids)
         )
     ):
         if sid in seasons:
-            out[pid].setdefault((season_label(seasons[sid].name), tid), [0, 0])
+            out[pid].setdefault((labels[sid], tid), [0, 0])
     for pid, sid, tid, goals, assists in session.execute(
         select(
             SkaterGameStats.player_id,
@@ -658,7 +674,7 @@ def _stints(
         .where(SkaterGameStats.player_id.in_(ids), Game.start_utc < before)
     ):
         if sid in seasons:
-            tally = out[pid].setdefault((season_label(seasons[sid].name), tid), [0, 0])
+            tally = out[pid].setdefault((labels[sid], tid), [0, 0])
             tally[0] += 1
             tally[1] += goals + assists
     for pid, sid, tid in session.execute(
@@ -671,7 +687,7 @@ def _stints(
         )
     ):
         if sid in seasons:
-            out[pid].setdefault((season_label(seasons[sid].name), tid), [0, 0])[0] += 1
+            out[pid].setdefault((labels[sid], tid), [0, 0])[0] += 1
     return out
 
 
@@ -681,7 +697,7 @@ def _goalie_games(
     """For each (team, season label): games played by each of its goalies."""
     if not wanted:
         return {}
-    by_label = {sid: season_label(s.name) for sid, s in seasons.items()}
+    by_label = labels_by_id(seasons)
     sids = [sid for sid, lbl in by_label.items() if any(lbl == w[1] for w in wanted)]
     out: dict[tuple[int, str], dict[int, int]] = defaultdict(lambda: defaultdict(int))
     for pid, sid, tid in session.execute(
@@ -716,7 +732,7 @@ def _games_against_since(
 ) -> dict[tuple[int, int], int]:
     """For each player who was on the opponent: games played against them since leaving."""
     out: dict[tuple[int, int], int] = {}
-    labels = {sid: season_label(s.name) for sid, s in seasons.items()}
+    labels = labels_by_id(seasons)
     for p in people:
         opponent = game.away_team_id if p.team_id == game.home_team_id else game.home_team_id
         mine = [s for s in p.stints if s.team_id == opponent]
@@ -872,8 +888,9 @@ def build(session: Session, game_id: int) -> list[Connection]:
                 ),
             )
         )
-    current = season_label(season.name)
-    labels = sorted({season_label(s.name) for s in seasons.values()})
+    season_labels = labels_by_id({**seasons, season.id: season})
+    current = season_labels[season.id]
+    labels = sorted(set(season_labels.values()))
     earlier = [lbl for lbl in labels if lbl < current]
     home = teams[game.home_team_id]
     ctx = Context(
