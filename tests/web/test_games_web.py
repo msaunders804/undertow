@@ -197,3 +197,4 @@ def test_scoreboard_slot_is_on_pwhl_pages_and_the_front_page_only(client):
     assert 'id="scorebar" data-src="/pwhl/scoreboard"' in client.get("/pwhl/games").text
     assert 'id="scorebar"' in client.get("/").text
     assert 'id="scorebar"' not in client.get("/share").text
+    assert 'id="scorebar"' not in client.get("/about").text

@@ -37,7 +37,7 @@
   {% block scoreboard %}
   {# The PWHL's scores: results, live games and what's next. Loaded after the page (it is
      cached for seconds, the page for minutes) and refreshed every minute while a game is on. #}
-  {% if site_league is not defined or (site_in_league and site_league.slug == "pwhl") %}
+  {% if (site_in_league and site_league.slug == "pwhl") or site_section in ("", "home") %}
   <section class="scorebar" id="scorebar" data-src="/pwhl/scoreboard" aria-label="PWHL scores">
     <button type="button" class="sb-step" data-step="-1" aria-label="Earlier games" hidden>‹</button>
     <div class="sb-scroll" tabindex="-1"></div>
