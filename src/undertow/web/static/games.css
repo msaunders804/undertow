@@ -323,3 +323,22 @@ table.data .mark-sm:not(:has(img)) { width: auto; height: auto; margin-right: 8p
   .game-hero { padding-bottom: var(--space-6); }
   section.block.after-hero .wrap > h2:first-child { margin-top: var(--space-4); }
 }
+
+/* Gamecast (gamecast.html): the live clock in the middle of the scoreboard, and penalties in
+   the timeline drawn quieter than goals. */
+.tag.gc-live { display: inline-flex; align-items: center; gap: 6px; background: var(--negative); border-color: var(--negative); color: var(--bg); }
+.gc-dot { width: 8px; height: 8px; border-radius: 50%; background: currentColor; animation: gc-pulse 1.6s ease-in-out infinite; }
+@keyframes gc-pulse { 50% { opacity: 0.3; } }
+.gc-penalty { color: var(--text-muted); }
+.gc-penalty .story-team { opacity: 0.8; }
+@media (prefers-reduced-motion: reduce) { .gc-dot { animation: none; } }
+
+/* Pre-game (partials/pregame_parts.html): last five results as small chips, newest first. */
+.pg-lead { font-size: 1.05rem; font-weight: 600; }
+.pg-story { border-left: 3px solid var(--primary); padding-left: var(--space-3); color: var(--text-muted); }
+.pg-form { display: flex; gap: 4px; margin: 0 0 var(--space-2); }
+.pg-res { display: inline-grid; place-items: center; min-width: 2.2em; padding: 2px 6px; border-radius: 6px; font-size: 0.75rem; font-weight: 700; background: var(--surface-2); color: var(--text-muted); }
+.pg-res.pg-w { background: var(--positive); color: var(--bg); }
+.pg-res.pg-otl { border: 1px solid var(--border); }
+.pg-fold { margin-top: var(--space-6); }
+.pg-fold > summary { font-weight: 700; }

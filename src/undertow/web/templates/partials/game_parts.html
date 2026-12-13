@@ -1,0 +1,137 @@
+{# Sections the Game in Review and the gamecast share. Import "with context": they use the
+   page's `tips`, `logos` and `help`. `so_far` words a section for a game still being played. #}
+{% from "partials/help.html" import help %}
+
+{% macro flow_section(f, so_far=False) %}
+<h2 class="squiggle">Game flow{{ help(tips.flow) }}</h2>
+<p class="muted">Shots on goal as the game {{ "has gone on" if so_far else "went on" }}.{{ help(tips.shots) }}</p>
+<figure class="chart">
+  <ul class="legend" aria-hidden="true">
+    {% for line in f.lines %}<li><span class="swatch s-{{ line.side }}"></span>{{ line.name }}</li>{% endfor %}
+    <li><span class="swatch goal-dot"></span>Goal</li>
+  </ul>
+  <svg viewBox="0 0 {{ f.width }} {{ f.height }}" role="img" aria-labelledby="flow-title flow-desc">
+    <title id="flow-title">Game flow: shots on goal over time</title>
+    <desc id="flow-desc">{{ f.summary }}</desc>
+    {% for t in f.y_ticks %}
+    <line class="grid" x1="{{ f.plot_left }}" x2="{{ f.plot_right }}" y1="{{ t.pos }}" y2="{{ t.pos }}"/>
+    <text class="axis" x="{{ f.plot_left - 6 }}" y="{{ t.pos + 3.5 }}" text-anchor="end">{{ t.label }}</text>
+    {% endfor %}
+    {% for x in f.period_lines %}<line class="grid period" x1="{{ x }}" x2="{{ x }}" y1="{{ f.plot_top }}" y2="{{ f.plot_bottom }}"/>{% endfor %}
+    {% for t in f.period_labels %}<text class="axis" x="{{ t.pos }}" y="{{ f.plot_bottom + 16 }}" text-anchor="middle">{{ t.label }}</text>{% endfor %}
+    {% for line in f.lines %}<path class="flow-line s-{{ line.side }}" d="{{ line.path }}"/>{% endfor %}
+    {% for line in f.lines %}
+    {% for g in line.goals %}<circle class="flow-goal s-{{ line.side }}" cx="{{ g.x }}" cy="{{ g.y }}" r="4.5"><title>{{ g.label }}</title></circle>{% endfor %}
+    <text class="end-label" x="{{ line.end_x + 5 }}" y="{{ line.label_y + 4 }}">{{ line.code }}{% if f.show_totals %} {{ line.total }}{% endif %}</text>
+    {% endfor %}
+  </svg>
+  <figcaption class="muted fine">{{ f.summary }}</figcaption>
+</figure>
+{% endmacro %}
+
+{% macro momentum_section(m, away, home, so_far=False) %}
+<h2 class="squiggle">Momentum{{ help(tips.momentum) }}</h2>
+<p class="muted">Who {{ "has been" if so_far else "was" }} pressing, minute by minute.</p>
+{% if m.takeaway %}<p class="chart-take">{{ m.takeaway }}</p>{% endif %}
+<figure class="chart">
+  <ul class="legend" aria-hidden="true">
+    <li><span class="swatch square s-away"></span>{{ away.short }} pressing</li>
+    <li><span class="swatch square s-home"></span>{{ home.short }} pressing</li>
+    <li><span class="swatch goal-dot"></span>Goal</li>
+  </ul>
+  <svg viewBox="0 0 {{ m.width }} {{ m.height }}" role="img" aria-labelledby="momentum-title momentum-desc">
+    <title id="momentum-title">Momentum: which team had more shot attempts, minute by minute</title>
+    <desc id="momentum-desc">{{ m.takeaway }} {{ m.summary }}</desc>
+    {% for x in m.period_lines %}<line class="grid period" x1="{{ x }}" x2="{{ x }}" y1="{{ m.plot_top }}" y2="{{ m.plot_bottom }}"/>{% endfor %}
+    {% for t in m.period_labels %}<text class="axis" x="{{ t.pos }}" y="{{ m.plot_bottom + 16 }}" text-anchor="middle">{{ t.label }}</text>{% endfor %}
+    {% for b in m.bars %}<rect class="momentum-bar s-{{ b.side }}" x="{{ b.x }}" y="{{ b.y }}" width="{{ b.w }}" height="{{ b.h }}"><title>{{ b.label }}</title></rect>{% endfor %}
+    <line class="grid mid" x1="{{ m.plot_left }}" x2="{{ m.plot_right }}" y1="{{ m.mid_y }}" y2="{{ m.mid_y }}"/>
+    <text class="end-label" x="{{ m.plot_left - 6 }}" y="{{ m.away_y + 4 }}" text-anchor="end">{{ m.away_code }}</text>
+    <text class="end-label" x="{{ m.plot_left - 6 }}" y="{{ m.home_y + 4 }}" text-anchor="end">{{ m.home_code }}</text>
+    {% for g in m.goals %}<circle class="flow-goal s-{{ g.side }}" cx="{{ g.x }}" cy="{{ g.y }}" r="4"><title>{{ g.label }}</title></circle>{% endfor %}
+  </svg>
+  <figcaption class="muted fine">{{ m.summary }}</figcaption>
+</figure>
+{% endmacro %}
+
+{% macro shot_map_section(sm, away, home, note="") %}
+<h2 class="squiggle">Shot map</h2>
+<p class="muted">Where each shot on goal was taken from. The closer to the net, the more dangerous the shot tends to be.</p>
+<figure class="chart">
+  <ul class="legend" aria-hidden="true">
+    <li><span class="swatch ring s-away"></span>{{ away.short }} shot</li>
+    <li><span class="swatch s-away"></span>{{ away.short }} goal</li>
+    <li><span class="swatch ring s-home"></span>{{ home.short }} shot</li>
+    <li><span class="swatch s-home"></span>{{ home.short }} goal</li>
+  </ul>
+  <svg class="rink" viewBox="-4 -4 608 308" role="img" aria-labelledby="map-title map-desc">
+    <title id="map-title">Shot map</title>
+    <desc id="map-desc">{{ sm.summary }}</desc>
+    <rect class="ice" x="0" y="0" width="600" height="300" rx="84"/>
+    <line class="rink-line" x1="300" x2="300" y1="0" y2="300"/>
+    <circle class="rink-line" cx="300" cy="150" r="45"/>
+    <line class="rink-line zone" x1="225" x2="225" y1="0" y2="300"/>
+    <line class="rink-line zone" x1="375" x2="375" y1="0" y2="300"/>
+    <line class="rink-line" x1="33" x2="33" y1="14" y2="286"/>
+    <line class="rink-line" x1="567" x2="567" y1="14" y2="286"/>
+    <path class="crease" d="M33,132 A18,18 0 0 1 33,168 Z"/>
+    <path class="crease" d="M567,132 A18,18 0 0 0 567,168 Z"/>
+    {% for d in sm.dots %}<circle class="{{ 'map-goal' if d.goal else 'map-shot' }} s-{{ d.side }}" cx="{{ d.x }}" cy="{{ d.y }}" r="{{ 10 if d.goal else 7 }}"><title>{{ d.label }}</title></circle>{% endfor %}
+  </svg>
+  <div class="ends" aria-hidden="true"><span>◀ {{ home.short }} shot at this end</span><span>{{ away.short }} shot at this end ▶</span></div>
+  <figcaption class="muted fine">{{ sm.summary }}{% if note %} {{ note }}{% endif %}</figcaption>
+</figure>
+{% endmacro %}
+
+{% macro team_numbers_section(stats, period_labels, result_type="") %}
+{% set a, h = stats %}
+<h2 class="squiggle">Team numbers</h2>
+<div class="table-scroll fit">
+  <table class="data compare">
+    <thead><tr><th scope="col"><span class="sr">Stat</span></th><th class="num" scope="col">{{ a.team.code }}</th><th class="num" scope="col">{{ h.team.code }}</th></tr></thead>
+    <tbody>
+      <tr><th scope="row">Goals{% if result_type == "SO" %} before the shootout{% endif %}</th><td class="num">{{ a.goals }}</td><td class="num">{{ h.goals }}</td></tr>
+      {% if a.shots is not none and h.shots is not none %}
+      <tr><th scope="row">Shots on goal{{ help(tips.shots, "left") }}</th><td class="num">{{ a.shots }}</td><td class="num">{{ h.shots }}</td></tr>
+      {% endif %}
+      {% if a.shots_by_period and h.shots_by_period %}
+      {% for label in period_labels %}
+      <tr class="sub"><th scope="row">Shots, {{ label }}</th><td class="num">{{ a.shots_by_period[loop.index0] }}</td><td class="num">{{ h.shots_by_period[loop.index0] }}</td></tr>
+      {% endfor %}
+      {% endif %}
+      {% if a.power_play and h.power_play %}
+      <tr><th scope="row">Power play{{ help(tips.power_play + " 1 for 3 means one goal on three power plays.", "left") }}</th><td class="num">{{ a.power_play[0] }} for {{ a.power_play[1] }}</td><td class="num">{{ h.power_play[0] }} for {{ h.power_play[1] }}</td></tr>
+      {% endif %}
+      {% if a.faceoff_pct is not none and h.faceoff_pct is not none %}
+      <tr><th scope="row">Faceoffs won{{ help(tips.faceoff, "left") }}</th><td class="num">{{ a.faceoff_pct }}%</td><td class="num">{{ h.faceoff_pct }}%</td></tr>
+      {% endif %}
+      {# The feed did not record hits or blocked shots in the first season: no row then. #}
+      {% if a.hits or h.hits %}
+      <tr><th scope="row">Hits{{ help(tips.hits, "left") }}</th><td class="num">{{ a.hits }}</td><td class="num">{{ h.hits }}</td></tr>
+      {% endif %}
+      {% if a.blocks or h.blocks %}
+      <tr><th scope="row">Blocked shots{{ help(tips.blocks, "left") }}</th><td class="num">{{ a.blocks }}</td><td class="num">{{ h.blocks }}</td></tr>
+      {% endif %}
+    </tbody>
+  </table>
+</div>
+{% endmacro %}
+
+{% macro box_section(box) %}
+<h2 class="squiggle">Box score</h2>
+{% for team, skaters in box %}
+<details class="box">
+  <summary>{{ team.name }} skaters</summary>
+  <div class="table-scroll">
+    <table class="data">
+      <thead><tr><th scope="col">Player</th><th scope="col">Pos</th><th class="num" scope="col">Goals</th><th class="num" scope="col">Assists</th><th class="num" scope="col">Shots</th><th class="num" scope="col">Hits</th><th class="num" scope="col">Blocks</th><th class="num" scope="col">Ice time</th></tr></thead>
+      <tbody>
+        {% for s in skaters %}
+        <tr><th scope="row">{{ s.name }}</th><td>{{ s.pos }}</td><td class="num">{{ s.goals }}</td><td class="num">{{ s.assists }}</td><td class="num">{{ s.shots }}</td><td class="num">{{ s.hits }}</td><td class="num">{{ s.blocks }}</td><td class="num">{{ s.toi_seconds // 60 }}:{{ "%02d" | format(s.toi_seconds % 60) }}</td></tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </div>
+</details>
+{% endfor %}
+{% endmacro %}

@@ -48,7 +48,10 @@ def check(facts: GameFacts, config: ReviewConfig = CONFIG) -> Checks:
         problems.append(f"game {facts.game_id} [{section}]: {message}")
 
     teams = (facts.away, facts.home)
-    if facts.home_goals == facts.away_goals:
+    # A game being played can be tied, has no winner yet, and its play-by-play is fetched a
+    # moment after its box score, so the checks that need an ending or an exact match wait.
+    live = facts.live
+    if facts.home_goals == facts.away_goals and not live:
         fail("box", "final score is a tie")
     for team in teams:
         expected = facts.goals_in_play(team.id)
@@ -61,8 +64,10 @@ def check(facts: GameFacts, config: ReviewConfig = CONFIG) -> Checks:
                 fail("scoring", f"{team.code} listed goals {listed} vs score {expected}")
     if facts.summary is not None:
         winners = [g for g in facts.summary.goals if g.game_winner]
-        if facts.result_type != "SO" and (
-            len(winners) != 1 or winners[0].team_id != facts.winner.id
+        if (
+            not live
+            and facts.result_type != "SO"
+            and (len(winners) != 1 or winners[0].team_id != facts.winner.id)
         ):
             fail("scoring", "no single game-winning goal for the winning team")
         if any(not g.scorer for g in facts.summary.goals):
@@ -102,7 +107,7 @@ def check(facts: GameFacts, config: ReviewConfig = CONFIG) -> Checks:
             extra = 1 if facts.result_type == "SO" and team.id == facts.winner.id else 0
             if total is not None and not 0 <= total - box <= extra:
                 fail("shots", f"{team.code} team total {total} vs shots by period {box}")
-        if facts.shots:
+        if facts.shots and not live:
             on_goal = [s for s in facts.shots if s.on_goal and s.team_id == team.id]
             if abs(len(on_goal) - box) > config.shot_tolerance:
                 fail("flow", f"{team.code} play-by-play shots {len(on_goal)} vs box {box}")

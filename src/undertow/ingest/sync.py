@@ -17,6 +17,7 @@ from undertow.ingest.parsing import (
     parse_schedule,
     parse_seasons,
     parse_teams,
+    strip_jsonp,
 )
 
 log = logging.getLogger(__name__)
@@ -61,12 +62,20 @@ def sync_game(session: Session, feed: Feed, game_id: int, history_only: bool = F
 
 
 def sync_play_by_play(
-    session: Session, feed: Feed, game_id: int, history_only: bool = False
+    session: Session, feed: Feed, game_id: int, history_only: bool = False, keep_raw: bool = True
 ) -> bool:
-    """Fetch and store one game's shots and penalties. False if the game is not in the schedule."""
+    """Fetch and store one game's shots and penalties. False if the game is not in the schedule.
+
+    `keep_raw=False` stores the rows but not the response: used while a game is being played,
+    when each poll's response is a longer copy of the last and only the final one is worth
+    keeping (it is fetched, and kept, when the game goes final)."""
     if session.get(Game, game_id) is None:
         log.warning("skipping play-by-play for unknown game %s", game_id)
         return False
-    _, payload = store.save_snapshot(session, feed.play_by_play(game_id))
+    raw = feed.play_by_play(game_id)
+    if keep_raw:
+        _, payload = store.save_snapshot(session, raw)
+    else:
+        payload = strip_jsonp(raw.body)
     store.upsert_play_by_play(session, parse_play_by_play(payload, game_id), history_only)
     return True

@@ -1,4 +1,7 @@
-"""The facts of one finished game, read from the database. No HTTP, no feed requests.
+"""The facts of one game, read from the database. No HTTP, no feed requests.
+
+Normally a finished game, for its review. `load_facts(..., live=True)` also reads a game being
+played, for the gamecast: the same facts as they stand at the last poll.
 
 `load_facts` gathers everything the review needs: the game row, the stored box-score lines,
 shots from play-by-play, and the extras that only the stored raw box score has (goal times and
@@ -7,6 +10,7 @@ dataclasses are pure. Anything missing stays `None` so the page can leave that s
 """
 
 import logging
+import re
 from dataclasses import dataclass, field
 from datetime import datetime
 
@@ -39,6 +43,39 @@ def period_label(period: int) -> str:
     if period <= 3:
         return ("1st", "2nd", "3rd")[period - 1]
     return "OT" if period == 4 else f"{period - 3}OT"
+
+
+# The box score's status while a game is played: "In Progress (16:45 remaining in 3rd)", and in
+# overtime "In Progress (3:42 remaining in 1st OT)" (seen Dec 13, 2026).
+_LIVE_CLOCK = re.compile(r"(\d{1,2}):(\d{2}) remaining in ([^)]+)", re.I)
+_OVERTIME = re.compile(r"\bOT\b|overtime|\dOT\b", re.I)
+
+
+def period_number(name: str) -> int | None:
+    """The feed's period name as a number: "1st" 1 ... "3rd" 3, "OT" or "1st OT" 4, "2nd OT"
+    or "2OT" 5. None for anything else (a shootout, or wording not seen before)."""
+    name = name.strip()
+    nth = re.match(r"\D*(\d+)", name)
+    if _OVERTIME.search(name):
+        return 3 + (int(nth.group(1)) if nth else 1)
+    if nth and 1 <= int(nth.group(1)) <= 3:
+        return int(nth.group(1))
+    return None
+
+
+def elapsed_from_status(status_text: str, overtime_seconds: int = 5 * 60) -> int | None:
+    """Seconds of game time played, from the live status; None when it does not say.
+    `overtime_seconds`: five minutes in the regular season, a full period in the playoffs."""
+    found = _LIVE_CLOCK.search(status_text or "")
+    if not found:
+        return None
+    minutes, seconds, name = found.groups()
+    period = period_number(name)
+    if period is None:
+        return None
+    left = int(minutes) * 60 + int(seconds)
+    length = PERIOD_SECONDS if period <= 3 else overtime_seconds
+    return (period - 1) * PERIOD_SECONDS + max(0, length - left)
 
 
 def clock(seconds: int) -> str:
@@ -117,6 +154,22 @@ class Shootout:
 
 
 @dataclass(frozen=True)
+class Penalty:
+    period: int
+    seconds: int  # elapsed in the period
+    team_id: int  # the team that took it
+    player_id: int | None
+    player: str  # who took it; "" for a bench minor
+    minutes: int
+    infraction: str  # "Hooking"
+    power_play: bool  # it gave the other team a power play
+
+    @property
+    def time(self) -> str:
+        return clock(self.seconds)
+
+
+@dataclass(frozen=True)
 class Summary:
     """What only the raw box score knows."""
 
@@ -128,6 +181,7 @@ class Summary:
     team_shots: dict[int, int]
     shootout: Shootout | None
     fetched_at: datetime | None = None
+    penalties: list[Penalty] = field(default_factory=list)
 
 
 @dataclass(frozen=True)
@@ -277,6 +331,11 @@ class GameFacts:
     # Stretches whose locations the arena entered at the wrong end and we turned back
     # (`content/location_repair.py`). `shots` and `spots` above are already corrected.
     location_fixes: tuple[Fix, ...] = ()
+    # A game being played (`load_facts(..., live=True)`): what the box score's status says, and
+    # how many seconds of it have been played, when the status says.
+    live: bool = False
+    status_text: str = ""
+    elapsed_seconds: int | None = None
 
     def team(self, team_id: int) -> Team:
         return self.home if team_id == self.home.id else self.away
@@ -331,6 +390,7 @@ def parse_summary(
 ) -> Summary:
     """Pull the review's extras out of a stored `gameSummary` response. Pure."""
     goals: list[Goal] = []
+    penalties: list[Penalty] = []
     shots_by_period: dict[int, list[int]] = {home_id: [], away_id: []}
     away_score = home_score = 0
     for index, period in enumerate(payload.get("periods") or [], start=1):
@@ -361,6 +421,20 @@ def parse_summary(
                     game_winner=props.get("isGameWinningGoal") == "1",
                     away_score=away_score,
                     home_score=home_score,
+                )
+            )
+        for penalty in period.get("penalties") or []:
+            taker = penalty.get("takenBy") or {}
+            penalties.append(
+                Penalty(
+                    period=number,
+                    seconds=_clock_seconds(penalty.get("time")),
+                    team_id=_int((penalty.get("againstTeam") or {}).get("id")) or 0,
+                    player_id=None if penalty.get("isBench") else _int(taker.get("id")),
+                    player="" if penalty.get("isBench") else _name(taker),
+                    minutes=_int(penalty.get("minutes")) or 0,
+                    infraction=str(penalty.get("description") or "").strip(),
+                    power_play=bool(penalty.get("isPowerPlay")),
                 )
             )
 
@@ -413,6 +487,7 @@ def parse_summary(
         team_shots=team_shots,
         shootout=shootout,
         fetched_at=fetched_at,
+        penalties=penalties,
     )
 
 
@@ -571,10 +646,11 @@ def venue_name(raw: str) -> str:
     return (raw or "").split("|")[0].strip()
 
 
-def load_facts(session: Session, game_id: int) -> GameFacts | None:
-    """Everything stored about a finished game, or None if it is unknown or not final."""
+def load_facts(session: Session, game_id: int, live: bool = False) -> GameFacts | None:
+    """Everything stored about a finished game, or None if it is unknown or not final. With
+    `live`, a game being played instead (and None for any other)."""
     game = session.get(Game, game_id)
-    if game is None or game.status != "final":
+    if game is None or game.status != ("live" if live else "final"):
         return None
     teams = {
         t.id: _team(t)
@@ -690,8 +766,11 @@ def load_facts(session: Session, game_id: int) -> GameFacts | None:
         session, game, [s.player_id for s in skaters] + [g.player_id for g in goalies]
     )
     try:
-        book = records.load(session)
-        record_events, records_settled = book.for_game(game.id), book.complete
+        # A game being played has no records yet: the record book counts finished games.
+        book = None if live else records.load(session)
+        record_events, records_settled = (
+            (book.for_game(game.id), book.complete) if book else ((), True)
+        )
     except Exception:
         # The record book is an extra: a problem reading it must not take the review down.
         log.exception("game facts: could not load the record book for game %s", game.id)
@@ -706,7 +785,7 @@ def load_facts(session: Session, game_id: int) -> GameFacts | None:
         home=teams[game.home_team_id],
         away_goals=game.away_goals,
         home_goals=game.home_goals,
-        result_type=game.result_type or "REG",
+        result_type="" if live else game.result_type or "REG",
         venue=venue_name(game.venue_name),
         location=game.venue_location,
         skaters=skaters,
@@ -720,4 +799,13 @@ def load_facts(session: Session, game_id: int) -> GameFacts | None:
         records_settled=records_settled,
         spots=spots,
         location_fixes=location_fixes,
+        live=live,
+        status_text=game.status_text if live else "",
+        elapsed_seconds=(
+            elapsed_from_status(
+                game.status_text, PERIOD_SECONDS if season and season.is_playoff else 5 * 60
+            )
+            if live
+            else None
+        ),
     )

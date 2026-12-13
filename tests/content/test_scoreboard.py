@@ -86,7 +86,7 @@ def test_a_live_game_shows_its_score_and_status_then_the_next_day_of_games(loade
     assert states[0] == "live"
     tile = next(t for t in board.tiles if t.state == "live")
     assert (tile.game_id, tile.label, tile.home_score, tile.away_score) == (300, "2nd 4:12", 1, 0)
-    assert tile.href is None and tile.winner is None
+    assert tile.href == "/pwhl/games/300" and tile.winner is None  # the gamecast
     assert board.live
 
     coming = [t for t in board.tiles if t.state == "upcoming"]
@@ -95,6 +95,7 @@ def test_a_live_game_shows_its_score_and_status_then_the_next_day_of_games(loade
     expected = {g.id for g in soon if eastern(g.start_utc).date() == next_day}
     assert {t.game_id for t in coming} == expected and coming
     assert all(t.home_score is None and t.away_score is None for t in coming)
+    assert all(t.href == f"/pwhl/games/{t.game_id}" for t in coming)  # their pre-game pages
     # Results: the week before, newest first, and nothing from after the live game.
     results = [t for t in board.tiles if t.state == "final"]
     starts = [loaded.get(Game, t.game_id).start_utc for t in results]

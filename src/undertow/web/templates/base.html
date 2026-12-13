@@ -40,15 +40,15 @@
      a game is on. #}
   {% if (site_in_league and site_league.slug == "pwhl") or site_section in ("", "home") %}
   <section class="scorebar" id="scorebar" data-src="/pwhl/scoreboard" aria-label="PWHL scores">
-    <button type="button" class="sb-step" data-step="-1" aria-label="Earlier games" hidden>‹</button>
-    <div class="sb-scroll" tabindex="-1"></div>
-    <button type="button" class="sb-step" data-step="1" aria-label="Later games" hidden>›</button>
+    <button type="button" class="tk-step" data-step="-1" aria-label="Earlier games" hidden>‹</button>
+    <div class="tk-scroll" tabindex="-1"></div>
+    <button type="button" class="tk-step" data-step="1" aria-label="Later games" hidden>›</button>
   </section>
   <script>
     (function () {
       var bar = document.getElementById("scorebar");
-      var box = bar.querySelector(".sb-scroll");
-      var steps = bar.querySelectorAll(".sb-step");
+      var box = bar.querySelector(".tk-scroll");
+      var steps = bar.querySelectorAll(".tk-step");
       var timer = null;
       var moved = false;  // once the reader scrolls, a refresh leaves the strip where they put it
       function load(first) {
@@ -57,7 +57,7 @@
           .then(function (html) {
             var left = box.scrollLeft;
             box.innerHTML = html;
-            var list = box.querySelector(".sb-list");
+            var list = box.querySelector(".tk-list");
             if (!list || !list.children.length) { bar.hidden = true; return; }
             bar.hidden = false;
             steps.forEach(function (b) { b.hidden = false; });

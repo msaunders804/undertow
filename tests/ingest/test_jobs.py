@@ -1,3 +1,4 @@
+from dataclasses import replace
 from datetime import timedelta
 
 import pytest
@@ -251,3 +252,45 @@ def test_faceoffs_and_hits_are_filled_from_the_stored_response_without_a_request
         s.commit()
     assert jobs.fill_ice_events(session_factory) == "filled=0/1 remaining=0"
     assert jobs.fill_ice_events(session_factory) == "nothing to fill"
+
+
+class InProgressFeed(CountingFeed):
+    """Game 210's recorded box score, made to say the game is still being played."""
+
+    def game_summary(self, game_id):
+        self.calls.append(("game_summary", (game_id,)))
+        raw = self._inner.game_summary(game_id)
+        body = raw.body.replace('"final":"1"', '"final":"0"').replace(
+            '"status":"Final"', '"status":"In Progress (5:00 remaining in 3rd)"'
+        )
+        return replace(raw, body=body)
+
+
+def test_poll_live_fetches_play_by_play_while_a_game_is_played_but_keeps_no_copy(
+    session_factory, feed, seeded
+):
+    start = game(session_factory, 210).start_utc
+    live = InProgressFeed(feed)
+    detail = jobs.poll_live(session_factory, live, now=start + timedelta(hours=1))
+    assert "play_by_play=1/1" in detail
+    g = game(session_factory, 210)
+    assert g.status == "live" and g.final_at is None
+    assert g.status_text == "In Progress (5:00 remaining in 3rd)"
+    assert shot_count(session_factory) == 70  # the gamecast's shot map and game flow
+    with session_factory() as s:
+        urls = s.scalars(select(RawSnapshot.url)).all()
+        assert not [u for u in urls if "pxp" in u]  # each poll's response is not kept
+    # Polled again: the rows are replaced, not added to.
+    jobs.poll_live(session_factory, live, now=start + timedelta(hours=1, minutes=2))
+    assert shot_count(session_factory) == 70 and live.count("play_by_play") == 2
+
+    # Once final, the play-by-play is fetched again and this time its response is kept.
+    done = CountingFeed(feed)
+    jobs.poll_live(session_factory, done, now=start + timedelta(hours=3))
+    # (Other fixture games in the window are polled too; only game 210's calls matter here.)
+    assert [c for c in done.calls if c[1] == (210,)] == [
+        ("game_summary", (210,)),
+        ("play_by_play", (210,)),
+    ]
+    with session_factory() as s:
+        assert [u for u in s.scalars(select(RawSnapshot.url)).all() if "pxp" in u]
