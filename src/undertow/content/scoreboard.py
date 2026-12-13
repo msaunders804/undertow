@@ -27,8 +27,23 @@ RESULT_DAYS = 7  # how far back results go
 FINAL_TAGS = {"OT": "Final/OT", "SO": "Final/SO"}
 # Status text that says nothing about where a live game is: a start time, or a bare "not started".
 _NO_CLOCK = re.compile(r"^\s*(\d{1,2}:\d{2}\s*[ap]m\b.*|not started|scheduled|tbd)?\s*$", re.I)
-# The feed's live status, seen Dec 13, 2026: "In Progress (16:45 remaining in 3rd)".
-_CLOCK = re.compile(r"(\d{1,2}:\d{2}) remaining in (\w+)", re.I)
+# The feed's live status, seen Dec 13, 2026: "In Progress (16:45 remaining in 3rd)", and in
+# overtime a period name such as "1st OT", so the whole name up to the bracket is read.
+_CLOCK = re.compile(r"(\d{1,2}:\d{2}) remaining in ([^)]+)", re.I)
+_OVERTIME = re.compile(r"\bOT\b|overtime|\dOT\b", re.I)
+_NTH = re.compile(r"(\d+)")
+
+
+def period_name(raw: str) -> str:
+    """The feed's period name, short: "3rd"; overtime as "OT", a second one as "2OT"."""
+    raw = raw.strip()
+    if _OVERTIME.search(raw):
+        nth = _NTH.search(raw)
+        n = int(nth.group(1)) if nth else 1
+        return "OT" if n <= 1 else f"{n}OT"
+    if re.search(r"shoot", raw, re.I):
+        return "Shootout"
+    return raw.split()[0] if raw else raw
 
 
 @dataclass(frozen=True)
@@ -67,7 +82,8 @@ def live_label(status_text: str) -> str:
         return "Live"
     clock = _CLOCK.search(text)
     if clock:
-        left, period = clock.groups()
+        left, raw = clock.groups()
+        period = period_name(raw)
         return f"End of {period}" if left in ("0:00", "00:00") else f"{period} {left}"
     return text
 
