@@ -27,6 +27,7 @@ def upgrade() -> None:
         sa.Column("channel_title", sa.String(length=200), nullable=False),
         sa.Column("title", sa.String(length=300), nullable=False),
         sa.Column("published_at", sa.DateTime(timezone=True), nullable=True),
+        sa.Column("duration_seconds", sa.Integer(), nullable=True),
         sa.Column("confidence", sa.String(length=10), nullable=False),
         sa.Column("reason", sa.String(length=300), nullable=False),
         sa.Column("source", sa.String(length=10), nullable=False),

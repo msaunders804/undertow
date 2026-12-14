@@ -1,8 +1,10 @@
 """The highlights job: find official highlight videos on YouTube and match them to games.
 
 Every 30 minutes the worker reads the uploads of the league's and teams' channels
-(`youtube_channels.json`), one `playlistItems.list` call (1 quota unit) per channel, and stores
-each video that matches a game (`game_highlight`). It makes no calls when no game has finished in
+(`youtube_channels.json`), one `playlistItems.list` call (1 quota unit) per channel, asks the
+running time of new candidates (`videos.list`, 1 unit per 50 videos), and stores each video of
+20 minutes or less that matches a game (`game_highlight`). Longer ones are the edited full games
+the league posts, which are not wanted. It makes no calls when no game has finished in
 the last 8 days. Its first run, and `backfill`, read back to the start of the season instead.
 
 It also records each game that reaches 48 hours after its final with nothing to show
@@ -137,7 +139,13 @@ def _has_recent_final(session: Session, now: datetime) -> bool:
     )
 
 
-def _store(session: Session, game_id: int, ch: ChannelConfig, up, m: hl.Match) -> bool:
+# Videos seen to be longer than a highlight, so their running time is not asked again.
+_too_long: set[str] = set()
+
+
+def _store(
+    session: Session, game_id: int, ch: ChannelConfig, up, m: hl.Match, seconds: int | None
+) -> bool:
     """Store a match once; never revive one removed by hand. True if it is new."""
     stmt = (
         insert(GameHighlight)
@@ -148,6 +156,7 @@ def _store(session: Session, game_id: int, ch: ChannelConfig, up, m: hl.Match) -
             channel_title=ch.title,
             title=up.title[:300],
             published_at=up.published_at,
+            duration_seconds=seconds,
             confidence=m.confidence,
             reason=m.reason[:300],
             source="auto",
@@ -207,8 +216,9 @@ def poll(
         since = season_start(session, now) if backfill else now - LOOKBACK
         index, codes, _ = _teams(session)
         games = _played(session, since, now)
-    new_high = new_low = videos = 0
+    new_high = new_low = videos = too_long = 0
     failed: list[str] = []
+    found: list[tuple[ChannelConfig, object, hl.Match]] = []
     for ch in channels():
         try:
             uploads = youtube.uploads(ch.uploads, since)
@@ -219,25 +229,52 @@ def poll(
                 break
             continue
         videos += len(uploads)
-        with session_factory() as session:
-            for up in uploads:
-                parsed = hl.parse_title(up.title, index, up.published_at)
-                m = hl.match(parsed, up.published_at, games)
-                if m is None:
-                    continue
-                if _store(session, m.game_id, ch, up, m):
-                    if m.confidence == "high":
-                        new_high += 1
-                    else:
-                        new_low += 1
-                        log.info(
-                            "highlights: low-confidence match for game %s: %r (%s, %s)",
-                            m.game_id,
-                            up.title,
-                            ch.key,
-                            m.reason,
-                        )
-            session.commit()
+        for up in uploads:
+            parsed = hl.parse_title(up.title, index, up.published_at)
+            m = hl.match(parsed, up.published_at, games)
+            if m is not None:
+                found.append((ch, up, m))
+    # Running times, for videos not stored or already turned away: the league also posts
+    # edited full games under titles like its highlights', and only highlights are wanted.
+    with session_factory() as session:
+        stored = set(
+            session.scalars(
+                select(GameHighlight.video_id).where(
+                    GameHighlight.video_id.in_([up.video_id for _, up, _ in found])
+                )
+            )
+        )
+    unknown = sorted({up.video_id for _, up, _ in found} - stored - _too_long)
+    seconds: dict[str, int] = {}
+    if unknown:
+        try:
+            seconds = youtube.durations(unknown)
+        except YouTubeError as exc:
+            failed.append(f"durations: {exc}")
+            log.warning("highlights: video durations failed: %s", exc)
+    with session_factory() as session:
+        for ch, up, m in found:
+            if up.video_id in stored:
+                continue
+            length = seconds.get(up.video_id)
+            if not hl.short_enough(length):
+                if length is not None:
+                    _too_long.add(up.video_id)
+                    too_long += 1
+                continue  # a full game, or no running time yet: try again next run
+            if _store(session, m.game_id, ch, up, m, length):
+                if m.confidence == "high":
+                    new_high += 1
+                else:
+                    new_low += 1
+                    log.info(
+                        "highlights: low-confidence match for game %s: %r (%s, %s)",
+                        m.game_id,
+                        up.title,
+                        ch.key,
+                        m.reason,
+                    )
+        session.commit()
     with session_factory() as session:
         gaps = record_gaps(session, now, since)
         today = record_quota(session, now, youtube.units, youtube.calls)
@@ -253,7 +290,8 @@ def poll(
         log.warning("highlights: youtube quota at %s of %s today", today, DAILY_QUOTA)
     detail = (
         f"{'backfill ' if backfill else ''}videos={videos} new_high={new_high} "
-        f"new_low={new_low} gaps={gaps} units={youtube.units} today={today}/{DAILY_QUOTA}"
+        f"new_low={new_low} too_long={too_long} gaps={gaps} units={youtube.units} "
+        f"today={today}/{DAILY_QUOTA}"
     )
     if failed:
         detail += " failed=" + "; ".join(failed)

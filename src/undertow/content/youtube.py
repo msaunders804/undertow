@@ -1,13 +1,16 @@
 """The only code that talks to the YouTube Data API v3.
 
-Two read calls, both 1 quota unit: `channels.list` (to resolve a handle once, by hand) and
-`playlistItems.list` (a channel's uploads, polled by the highlights job). `search.list` (100
-units) is never used. Every call is counted, so the job can record the day's spending.
+Three read calls, each 1 quota unit: `channels.list` (to resolve a handle once, by hand),
+`playlistItems.list` (a channel's uploads, polled by the highlights job) and `videos.list` (the
+running time of up to 50 videos, so full-game uploads can be told from highlights).
+`search.list` (100 units) is never used. Every call is counted, so the job can record the
+day's spending.
 
 The key comes from YOUTUBE_API_KEY and never appears in a log or an error message.
 """
 
 import logging
+import re
 from dataclasses import dataclass
 from datetime import datetime
 
@@ -16,7 +19,7 @@ import httpx
 log = logging.getLogger(__name__)
 
 API = "https://www.googleapis.com/youtube/v3"
-UNIT_COST = {"channels": 1, "playlistItems": 1}
+UNIT_COST = {"channels": 1, "playlistItems": 1, "videos": 1}
 
 
 class YouTubeError(RuntimeError):
@@ -39,6 +42,15 @@ class Channel:
     title: str
     subscribers: int
     videos: int
+
+
+def iso_seconds(text: str) -> int | None:
+    """'PT1H14M9S' -> 4449. None if it is not an ISO 8601 duration."""
+    m = re.fullmatch(r"P(?:(\d+)D)?T?(?:(\d+)H)?(?:(\d+)M)?(?:(\d+)S)?", text or "")
+    if not m or not any(m.groups()):
+        return None
+    d, h, mi, s = (int(x or 0) for x in m.groups())
+    return ((d * 24 + h) * 60 + mi) * 60 + s
 
 
 def _when(text: str) -> datetime:
@@ -121,4 +133,17 @@ class YouTube:
             token = data.get("nextPageToken")
             if done or not token:
                 break
+        return out
+
+    def durations(self, video_ids: list[str]) -> dict[str, int]:
+        """Running time in seconds of each video, 50 to a call. A video YouTube does not
+        return (private, deleted) is left out."""
+        out: dict[str, int] = {}
+        for i in range(0, len(video_ids), 50):
+            batch = video_ids[i : i + 50]
+            data = self._get("videos", part="contentDetails", id=",".join(batch), maxResults=50)
+            for it in data.get("items", []):
+                seconds = iso_seconds(it.get("contentDetails", {}).get("duration", ""))
+                if seconds is not None:
+                    out[it["id"]] = seconds
         return out

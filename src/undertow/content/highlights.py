@@ -29,12 +29,14 @@ WINDOW = timedelta(days=7)  # a video counts for games up to this long before it
 RECENT = timedelta(hours=48)  # the latest game within this long is the one meant
 NO_SHOW_AFTER = timedelta(hours=48)  # after this, "no official highlights were posted"
 GAME_LENGTH = timedelta(hours=3)  # a game with no final time is taken as over by then
+# Highlights run 2 to 15 minutes; the league also posts edited full games (over an hour).
+MAX_HIGHLIGHT_SECONDS = 20 * 60
 
 HIGHLIGHT = re.compile(r"highlights?|faits saillants|temps forts", re.I)
 NOT_HIGHLIGHT = re.compile(
     r"press|post[\s-]?game|pre[\s-]?game|pre[\s-]?season|conf[ée]rence|dispo|m[ée]dias?|"
     r"mic'?d|interview|practice|entra[iî]nement|training camp|behind the scenes|vlog|"
-    r"every .* goal|shorts?\b|#shorts|full game|replay|draft|reel",
+    r"every .* goal|shorts?\b|#shorts|full game|condensed|replay|draft|reel",
     re.I,
 )
 GOAL_CLIP = re.compile(r"\bgoals?\b|\bbut\b|\bsave\b|\barr[êe]t\b", re.I)
@@ -259,6 +261,11 @@ class Candidate:
     confidence: str
     source: str  # auto / manual
     removed: bool = False
+
+
+def short_enough(seconds: int | None) -> bool:
+    """A highlight, not a full game: known to run 20 minutes or less."""
+    return seconds is not None and 0 < seconds <= MAX_HIGHLIGHT_SECONDS
 
 
 def public(candidates: list[Candidate]) -> list[Candidate]:

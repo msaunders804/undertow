@@ -33,6 +33,7 @@ class GameHighlight(Base):
     channel_title: Mapped[str] = mapped_column(String(200), default="")
     title: Mapped[str] = mapped_column(String(300), default="")
     published_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+    duration_seconds: Mapped[int | None] = mapped_column(Integer)
     confidence: Mapped[str] = mapped_column(String(10))  # high / low
     reason: Mapped[str] = mapped_column(String(300), default="")  # why, for review
     source: Mapped[str] = mapped_column(String(10), default="auto")  # auto / manual

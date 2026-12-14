@@ -279,3 +279,17 @@ def test_video_ids_from_addresses():
 
 def test_credit():
     assert hl.credit("Toronto Sceptres") == "Highlights via Toronto Sceptres on YouTube."
+
+
+def test_full_games_are_not_highlights():
+    from undertow.content.youtube import iso_seconds
+
+    assert iso_seconds("PT1H14M9S") == 4449
+    assert iso_seconds("PT13M47S") == 827
+    assert iso_seconds("PT43S") == 43
+    assert iso_seconds("P0D") is None or iso_seconds("P0D") == 0
+    assert hl.short_enough(827) and hl.short_enough(43)
+    assert not hl.short_enough(4449) and not hl.short_enough(None) and not hl.short_enough(0)
+    assert not hl.parse_title(
+        "PWHL Condensed Game | Boston Fleet at Toronto Sceptres", INDEX
+    ).highlight
