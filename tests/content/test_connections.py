@@ -360,3 +360,117 @@ def test_playoffs_count_as_the_season_they_end():
         8: "2025-26",
         9: "2025-26",
     }
+
+
+# ---------------------------------------------------------------- one line for many players
+
+
+def test_players_who_left_the_same_team_in_the_same_season_are_one_line():
+    last = (Stint("2025-26", MTL.id, 30, 10),)
+    two_seasons = (Stint("2024-25", MTL.id, 28, 4), Stint("2025-26", MTL.id, 25, 3))
+    people = [
+        person(1, "Natálie Mlýnková", SJ, stints=last),
+        person(2, "Kristin O'Neill", SJ, stints=two_seasons),
+        person(3, "Sandra Abstreiter", SJ, "G", stints=(Stint("2025-26", MTL.id, 5),)),
+        person(4, "Laura Kluge", SJ, stints=(Stint("2024-25", MTL.id, 13, 2),)),  # a year earlier
+        person(5, "Bea Home", MTL),
+    ]
+    since = {(1, MTL.id): 0, (2, MTL.id): 0, (3, MTL.id): 0}
+    found = [c for c in cx.find(people, ctx(games_against_since=since)) if c.kind == "former_team"]
+    assert [c.text for c in found] == [
+        "Sandra Abstreiter, Natálie Mlýnková and Kristin O'Neill all played for Montréal last "
+        "season. This is their first game against Montréal since.",
+        "Laura Kluge played for Montréal in 2024-25 (13 games, 2 points).",  # alone: full detail
+    ]
+    assert found[0].player_ids == (3, 1, 2)  # by last name
+
+
+def test_a_group_says_with_not_played_for_when_one_never_got_into_a_game():
+    people = [
+        person(1, "Ann One", SJ, stints=(Stint("2025-26", MTL.id, 30, 10),)),
+        person(2, "Bea Two", SJ, "G", stints=(Stint("2025-26", MTL.id, 0),)),
+    ]
+    (found,) = cx.find(people, ctx(past=True, games_against_since={(1, MTL.id): 0}))
+    assert found.text == "Ann One and Bea Two were both with Montréal last season."
+
+
+def test_former_players_on_each_side_are_separate_lines():
+    people = [
+        person(1, "Ann One", SJ, stints=(Stint("2025-26", MTL.id, 30, 10),)),
+        person(2, "Bea Two", SJ, stints=(Stint("2025-26", MTL.id, 30, 10),)),
+        person(3, "Cat Three", MTL, stints=(Stint("2025-26", SJ.id, 30, 10),)),
+    ]
+    texts = [c.text for c in cx.find(people, ctx())]
+    assert texts[0] == "Ann One and Bea Two both played for Montréal last season."
+    assert texts[1].startswith("Cat Three played for San Jose last season")
+
+
+def test_a_college_is_one_line_however_many_players_went_there():
+    def bio(years):
+        return (f"Played college hockey at Ohio State ({years}).",)
+
+    same_year = [
+        person(1, "Madison Bizal", SJ, bio=bio("2021-22")),
+        person(2, "Gabby Rosenthal", MTL, bio=bio("2021-22")),
+        person(3, "Jenn Gardiner", MTL, bio=bio("2021-22")),
+    ]
+    (line,) = cx.find(same_year, ctx())
+    assert line.text == (
+        "Madison Bizal, Jenn Gardiner and Gabby Rosenthal were all college teammates at "
+        "Ohio State (2021-22)."
+    )
+    assert line.source == "league bios" and len(line.player_ids) == 3
+    # Different years: only said to be the same school, with "some of them together".
+    mixed = same_year + [person(4, "Old Timer", MTL, bio=bio("2012-13"))]
+    (line,) = cx.find(mixed, ctx())
+    assert line.text == (
+        "Madison Bizal, Jenn Gardiner, Gabby Rosenthal and Old Timer all played college "
+        "hockey at Ohio State, some of them together."
+    )
+    never = [
+        person(1, "Ann One", SJ, bio=bio("2021-22")),
+        person(4, "Old Timer", MTL, bio=bio("2012-13")),
+        person(5, "Eve Elder", MTL, bio=bio("2008-09")),
+    ]
+    (line,) = cx.find(never, ctx())
+    assert line.text == "Eve Elder, Ann One and Old Timer all played college hockey at Ohio State."
+
+
+def test_old_teammates_from_one_club_are_one_line():
+    shared = (Stint("2025-26", TOR.id, 20),)
+    people = [
+        person(1, "Ann One", SJ, stints=shared),
+        person(2, "Bea Two", MTL, stints=shared),
+        person(3, "Cat Three", MTL, stints=shared),
+    ]
+    (line,) = cx.find(people, ctx())
+    assert line.text == "Ann One, Cat Three and Bea Two were all teammates in Toronto last season."
+
+
+def test_a_long_bio_line_is_quoted_only_where_it_names_the_player():
+    long_line = (
+        "Was the first player from her province to play in the league...Parents are Sean and "
+        "Susan, who are both cardiologists...Has two brothers, Michael and Chris...Loves to "
+        "fish and to cook for the whole team on the road...Grew up playing minor hockey with "
+        "Emma Maltais...Volunteers with a youth reading programme every summer at home"
+    )
+    a = person(1, "Maggie Connors", SJ, bio=(long_line,))
+    b = person(2, "Emma Maltais", MTL)
+    found = cx.named(a, b, ctx())
+    assert found.text == (
+        "Maggie Connors's league bio names Emma Maltais, now with Montréal: "
+        "“Grew up playing minor hockey with Emma Maltais”"
+    )
+
+
+def test_a_groups_note_names_each_player_who_did_something():
+    names = {1: "Ann One", 2: "Bea Two", 3: "Cat Three"}
+    people = {pid: person(pid, name, SJ) for pid, name in names.items()}
+    notes = {1: "In this game: 1 goal.", 2: "", 3: "In this game: 30 saves on 32 shots."}
+    group = cx.Connection("former_team", "…", (1, 2, 3), 10)
+    assert cx.note_for(group, notes, people) == (
+        "In this game: One 1 goal; Three 30 saves on 32 shots."
+    )
+    assert cx.note_for(cx.Connection("former_team", "…", (1,), 10), notes, people) == notes[1]
+    assert cx.note_for(cx.Connection("college", "…", (1, 2, 3), 25), notes, people) == ""
+    assert cx.note_for(cx.Connection("national", "…", (1, 3), 35), notes, people) == ""

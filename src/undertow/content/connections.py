@@ -47,6 +47,7 @@ from undertow.data.models.competition import PWHL_ID
 
 CACHE_SECONDS = 300
 MAX_SHOWN = 6
+QUOTE_WORDS = 40  # a bio line quoted in full only up to this length
 MAX_TEAMMATE_PAIRS = 2
 MAX_NATIONAL = 2
 # Milestones: points and goals every 25, goalie wins every 25, games every 50. A skater is
@@ -146,6 +147,11 @@ class Connection:
     source: str = ""  # "league bio" when the fact comes from a bio
     note: str = ""  # in a played game: what the player did in it
     subject: str = ""  # the first player's name (for the face)
+    # What `grouped` folds lines on: the team or school, and when. Empty: never folded.
+    where: str = ""
+    span: str = ""
+    first_since: bool = False  # former team: this is the first game against it since leaving
+    played: bool = True  # former team: got into a game there (a roster-only goalie did not)
 
 
 @dataclass(frozen=True)
@@ -170,6 +176,10 @@ class Context:
     away_id: int
     arena_city: str
     past: bool = False  # the game has been played
+    # Filled by `find` from the people in the game, for lines about several players.
+    names: dict[int, str] = field(default_factory=dict)
+    lasts: dict[int, str] = field(default_factory=dict)
+    side: dict[int, int] = field(default_factory=dict)
     goalie_games: dict[tuple[int, str], dict[int, int]] = field(default_factory=dict)
     games_against_since: dict[tuple[int, int], int] = field(default_factory=dict)
     careers: dict[int, Career] = field(default_factory=dict)
@@ -321,6 +331,18 @@ def names_in(line: str, person: Person) -> bool:
     return fold(person.name) in fold(line)
 
 
+def quote(line: str, person: Person) -> str:
+    """The part of a bio line worth quoting. The league runs many facts together with "...";
+    a long line is cut to the piece that names the player."""
+    if len(line.split()) <= QUOTE_WORDS:
+        return line
+    pieces = [piece.strip() for piece in re.split(r"\.{3,}|…", line) if piece.strip()]
+    for piece in pieces:
+        if names_in(piece, person):
+            return piece
+    return line
+
+
 # ---------------------------------------------------------------- pure: the detectors
 
 
@@ -365,7 +387,16 @@ def former_team(p: Person, opponent: Team, ctx: Context) -> Connection | None:
     if since == 0:
         verb = "was" if ctx.past else "is"
         text += f" This {verb} the first game against {there} since."
-    return Connection("former_team", text, (p.id,), PRIORITY["former_team"])
+    return Connection(
+        "former_team",
+        text,
+        (p.id,),
+        PRIORITY["former_team"],
+        where=there,
+        span=when,
+        first_since=since == 0,
+        played=games > 0,
+    )
 
 
 def goalie_role(player_id: int, team_id: int, label: str, ctx: Context) -> str:
@@ -413,7 +444,14 @@ def teammates(a: Person, b: Person, ctx: Context) -> Connection | None:
         when_text(label, ctx) if len(labels) == 1 else f"for {len(labels)} seasons, through {label}"
     )
     text = f"{a.name} and {b.name} were teammates in {club} {span}."
-    return Connection("teammates", text, (a.id, b.id), PRIORITY["teammates"] + 1 - len(labels))
+    return Connection(
+        "teammates",
+        text,
+        (a.id, b.id),
+        PRIORITY["teammates"] + 1 - len(labels),
+        where=club,
+        span=span,
+    )
 
 
 def team_of(ctx: Context, team_id: int) -> Team | None:
@@ -433,8 +471,10 @@ def college(a: Person, b: Person) -> Connection | None:
             kind = "college_teammates"
         else:
             text = f"{a.name} and {b.name} both played college hockey at {school}."
-            kind = "college"
-        return Connection(kind, text, (a.id, b.id), PRIORITY[kind], source="league bios")
+            kind, span = "college", ""
+        return Connection(
+            kind, text, (a.id, b.id), PRIORITY[kind], source="league bios", where=school, span=span
+        )
     return None
 
 
@@ -444,7 +484,7 @@ def named(a: Person, b: Person, ctx: Context) -> Connection | None:
         if names_in(line, b):
             other = team_of(ctx, b.team_id)
             now = f", now with {other.short}" if other else ""
-            text = f"{a.name}'s league bio names {b.name}{now}: “{line}”"
+            text = f"{a.name}'s league bio names {b.name}{now}: “{quote(line, b)}”"
             return Connection("named", text, (a.id, b.id), PRIORITY["named"], source="league bio")
     return None
 
@@ -542,6 +582,9 @@ def find(people: list[Person], ctx: Context) -> list[Connection]:
     home = [p for p in people if p.team_id == ctx.home_id]
     away = [p for p in people if p.team_id == ctx.away_id]
     teams = ctx.teams
+    ctx.names = {p.id: p.name for p in people}
+    ctx.lasts = {p.id: fold(p.last) for p in people}
+    ctx.side = {p.id: p.team_id for p in people}
     out: list[Connection] = []
     for p in people:
         opponent = teams[ctx.away_id if p.team_id == ctx.home_id else ctx.home_id]
@@ -583,11 +626,64 @@ def find(people: list[Person], ctx: Context) -> list[Connection]:
             if mates is not None:
                 shared_teams.append(mates)
     out.extend(pairs.values())
-    # Many players share a past team (expansion drafts moved dozens); keep the longest-standing.
-    shared_teams.sort(key=lambda c: (c.priority, c.text))
-    out.extend(c for c in shared_teams[:MAX_TEAMMATE_PAIRS] if frozenset(c.player_ids) not in pairs)
+    # Many players share a past team (expansion drafts moved dozens): one line per club, and
+    # only the longest-standing few.
+    shared_teams = grouped([c for c in shared_teams if frozenset(c.player_ids) not in pairs], ctx)
+    shared_teams.sort(key=lambda c: (c.priority, -len(c.player_ids), c.text))
+    out = grouped(out, ctx) + shared_teams[:MAX_TEAMMATE_PAIRS]
     out.extend(national(home, away, ctx))
-    out.sort(key=lambda c: (c.priority, c.text))
+    out.sort(key=lambda c: (c.priority, -len(c.player_ids), c.text))
+    return out
+
+
+def grouped(found: list[Connection], ctx: Context) -> list[Connection]:
+    """Fold lines that say the same thing about different players into one: four players who
+    all left Montréal last season are one sentence, not four. A line that stands alone keeps
+    its own wording, with its detail."""
+    names = {p_id: name for p_id, name in ctx.names.items()}
+    order = {p_id: last for p_id, last in ctx.lasts.items()}
+    keys: dict[tuple, list[Connection]] = defaultdict(list)
+    out: list[Connection] = []
+    for c in found:
+        if not c.where or c.kind not in (
+            "former_team",
+            "teammates",
+            "college_teammates",
+            "college",
+        ):
+            out.append(c)
+        elif c.kind == "former_team":
+            keys[(c.kind, c.where, c.span, ctx.side.get(c.player_ids[0]))].append(c)
+        elif c.kind == "teammates":
+            keys[(c.kind, c.where, c.span)].append(c)
+        else:
+            keys[("college", c.where)].append(c)
+    for key, items in keys.items():
+        ids = sorted({i for c in items for i in c.player_ids}, key=lambda i: (order.get(i, ""), i))
+        if len(items) == 1 or any(i not in names for i in ids):
+            out.extend(items)
+            continue
+        who = join_names([names[i] for i in ids])
+        both = "both" if len(ids) == 2 else "all"
+        first = min(items, key=lambda c: c.priority)
+        where, span = first.where, first.span
+        if key[0] == "former_team":
+            verb = f"{both} played for" if all(c.played for c in items) else f"were {both} with"
+            text = f"{who} {verb} {where} {span}."
+            if all(c.first_since for c in items):
+                was = "was" if ctx.past else "is"
+                text += f" This {was} their first game against {where} since."
+        elif key[0] == "teammates":
+            text = f"{who} were {both} teammates in {where} {span}."
+        else:
+            spans = {c.span for c in items if c.kind == "college_teammates"}
+            if len(spans) == 1 and all(c.kind == "college_teammates" for c in items):
+                text = f"{who} were {both} college teammates at {where} ({spans.pop()})."
+            elif spans:
+                text = f"{who} {both} played college hockey at {where}, some of them together."
+            else:
+                text = f"{who} {both} played college hockey at {where}."
+        out.append(replace(first, text=text, player_ids=tuple(ids), first_since=False, played=True))
     return out
 
 
@@ -608,6 +704,24 @@ def game_note(goalie: bool, line: tuple | None) -> str:
     if assists:
         bits.append(plural(assists, "assist"))
     return f"In this game: {' and '.join(bits)}."
+
+
+def note_for(c: Connection, notes: dict[int, str], people: dict[int, Person]) -> str:
+    """The line on what a connection's players did in this game. One or two players: the first
+    one's line, as before. A group of former players: each one who did something, by name."""
+    if c.kind == "national":
+        return ""
+    if len(c.player_ids) <= 2:
+        return notes.get(c.player_ids[0], "")
+    if c.kind != "former_team":
+        return ""
+    prefix = "In this game: "
+    bits = [
+        f"{people[pid].last} {notes[pid][len(prefix) :].rstrip('.')}"
+        for pid in c.player_ids
+        if notes.get(pid, "").startswith(prefix)
+    ]
+    return f"{prefix}{'; '.join(bits)}." if bits else ""
 
 
 # ---------------------------------------------------------------- loading
@@ -918,10 +1032,7 @@ def build(session: Session, game_id: int) -> list[Connection]:
     found = [replace(c, subject=by_id[c.player_ids[0]].name) for c in find(people, ctx)]
     if game.status in ("live", "final"):
         notes = _notes(session, game, by_id)
-        found = [
-            replace(c, note=notes.get(c.player_ids[0], "")) if c.kind != "national" else c
-            for c in found
-        ]
+        found = [replace(c, note=note_for(c, notes, by_id)) for c in found]
     return found[:MAX_SHOWN]
 
 

@@ -820,3 +820,22 @@ The PWHL's highlights are spread over thirteen YouTube channels and some games n
 - **The game-day prediction is the one judged**, since it is the last one saved before the game.
 - **PWHL only**, like the predictions themselves. Playoff chances are not scored here.
 
+## 2026-12-14: Connections fold into one line per shared link
+
+- **Decision:** lines that say the same thing about different players become one sentence
+  (`connections.grouped`): players who left the same team in the same season ("A, B and C all
+  played for Montréal last season"), players from one college, and old teammates from one
+  club. A line that stands alone keeps its full wording and detail (games, points, draft).
+- **Why:** after an offseason of many moves the section was a wall of near-identical lines,
+  and the cap of six meant one former team could use up the whole list.
+- **Only what is true of everyone is said:** "played for" becomes "were with" if anyone in the
+  group never got into a game; "first game against them since" is added only when it holds
+  for all; "college teammates (years)" only when every pair shares the same years, otherwise
+  "all played college hockey at X, some of them together".
+- **Former players are grouped per side**, so each line is about one team's players facing
+  their old club.
+- **In a played game** a group's note names each player who did something ("In this game:
+  Abstreiter 40 saves on 44 shots; Rattray 1 goal").
+- **Bio quotes:** a bio line over 40 words is cut to the piece that names the player; the
+  league runs many unrelated facts together with "...".
+
