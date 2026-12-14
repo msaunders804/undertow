@@ -94,7 +94,7 @@ async def admin_highlights_change(
     user: User = Depends(require_staff),
     session: Session = Depends(get_session),
 ) -> Response:
-    form = dict(await request.form())
+    form = await security.read_form(request)
     check_csrf(request, form)
     action = form.get("action", "")
 

@@ -16,9 +16,20 @@ from undertow.web import app as web_app
 PASSWORD = "a long enough password"
 
 
+LIMITERS = (
+    accounts.login_ip_limiter,
+    accounts.login_email_limiter,
+    accounts.register_limiter,
+)
+
+
 @pytest.fixture(autouse=True)
 def fresh_limiters():
-    for limiter in (accounts.login_ip_limiter, accounts.login_email_limiter):
+    """Login attempts are limited per address across the whole test run: leave none behind."""
+    for limiter in LIMITERS:
+        limiter._events.clear()
+    yield
+    for limiter in LIMITERS:
         limiter._events.clear()
 
 
