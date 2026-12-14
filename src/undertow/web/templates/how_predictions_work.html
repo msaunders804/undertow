@@ -120,6 +120,8 @@
     <p>Close, but not perfect. When we were most confident, the home team won even more often than we said, so the model was a bit too cautious about clear favourites. We set ourselves a bar of every group landing within about 10 points, and that one group missed it. With so few games in it, that could easily be chance, but we would rather tell you than hide it. We are keeping an eye on it this season.</p>
     {% endif %}
 
+    {% if predictions_enabled %}<p><strong>And this season?</strong> Everything above comes from replaying past seasons. <a href="/pwhl/track-record">How this season's saved predictions have done</a> is kept on its own page, updated as games finish.</p>{% endif %}
+
     <h3>Why we don't count "right" and "wrong"</h3>
     <p>If you only counted which team was favoured, always choosing the home team would have been right {{ m.home_right_pct }}% of the time, and our model {{ m.model_right_pct }}%. Neither is impressive, and that is the point: most PWHL games are too close to call. A 52% favourite losing isn't a miss. What matters is whether the percentages hold up over many games.</p>
 

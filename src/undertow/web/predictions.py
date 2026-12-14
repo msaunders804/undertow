@@ -117,3 +117,24 @@ async def predictions_page(request: Request, session: Session = Depends(get_sess
     )
     response.headers["Cache-Control"] = CACHE
     return response
+
+
+@router.get("/track-record", response_class=HTMLResponse)
+async def track_record_page(request: Request, session: Session = Depends(get_session)) -> Response:
+    """Every saved prediction against what happened, for the season so far."""
+    from undertow.web.app import templates  # the app's shared Jinja environment
+
+    settings = get_settings()
+    record = await run_in_threadpool(read.season_record, session, settings.season_ids)
+    response = templates.TemplateResponse(
+        request,
+        "track_record.html",
+        {
+            "app_name": settings.app_name,
+            "r": record,
+            "day_of": eastern_day,
+            "min_games": read.EARLY_RECORD_GAMES,
+        },
+    )
+    response.headers["Cache-Control"] = CACHE
+    return response

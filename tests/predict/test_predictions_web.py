@@ -5,7 +5,7 @@ from datetime import UTC, datetime, timedelta
 
 import pytest
 from fastapi.testclient import TestClient
-from prediction_fixtures import FUTURE, SEASON, add_game
+from prediction_fixtures import FUTURE, SEASON, STARTED, add_game
 from sqlalchemy import text
 
 from undertow.config import get_settings
@@ -145,3 +145,35 @@ def test_cards_carry_their_own_season_and_team_ids(db):
         upcoming, _ = read.week_view(session, [SEASON], datetime.now(UTC))
     card = next(c for c in upcoming if c.game_id == FUTURE)
     assert (card.season_id, card.home_team_id, card.away_team_id) == (SEASON, 6, 11)
+
+
+def finish(db, game_id, home_goals, away_goals, result="REG"):
+    with get_engine().begin() as conn:
+        conn.execute(
+            text(
+                "UPDATE game SET status = 'final', home_goals = :h, away_goals = :a, "
+                "result_type = :r WHERE id = :g"
+            ),
+            {"g": game_id, "h": home_goals, "a": away_goals, "r": result},
+        )
+
+
+def test_the_track_record_is_empty_until_a_predicted_game_finishes(client, db):
+    page = client.get("/pwhl/track-record")
+    assert page.status_code == 200
+    assert "No game with a saved prediction has finished yet" in main_text(page)
+    assert 'href="/pwhl/track-record" aria-current="page">' in page.text  # in the PWHL menu
+
+
+def test_the_track_record_counts_saved_predictions_and_leaves_out_unpredicted_games(client, db):
+    job.store_pregame_predictions(db, [SEASON])  # saved for the game three days away only
+    finish(db, FUTURE, 2, 3, "OT")  # the home team lost in overtime
+    finish(db, STARTED, 4, 1)  # finished, but no prediction was saved before it started
+    text_ = main_text(client.get("/pwhl/track-record"))
+    assert "1 game predicted" in text_ and "Too early to judge" in text_
+    assert "HAM at TOR" in text_ and "2-3 OT" not in text_ and "3-2 OT" in text_  # away first
+    assert "1 finished game has no prediction saved in time" in text_
+    assert "would have been right 0 of 1 times" in text_  # the home team lost
+    assert text_.count("HAM at TOR") == 1  # the unpredicted game is not listed
+    assert BETTING_WORDS.search(text_.replace("not betting advice", "")) is None
+    assert "/pwhl/track-record" in client.get("/pwhl/predictions").text

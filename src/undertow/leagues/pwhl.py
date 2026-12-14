@@ -147,6 +147,7 @@ SPEC = LeagueSpec(
         Section("stats", "Stats"),
         Section("records", "Records"),
         Section("predictions", "Predictions", needs_predictions=True),
+        Section("track-record", "How we've done", needs_predictions=True),
         Section("playoff-race", "Playoff race", needs_predictions=True),
     ),
     jobs=register_jobs,

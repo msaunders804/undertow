@@ -1,0 +1,113 @@
+{% extends "base.html" %}
+{% block title %}How our PWHL predictions have done | Undertow Sports{% endblock %}
+{% block description %}Every PWHL prediction we saved before a game, next to what happened: the good calls and the bad ones.{% endblock %}
+{% block head_extra %}
+  <link rel="stylesheet" href="/static/stats.css?v={{ v }}">
+  <link rel="stylesheet" href="/static/games.css?v={{ v }}">
+  <link rel="stylesheet" href="/static/predictions.css?v={{ v }}">
+{% endblock %}
+{% macro tally_table(rows, first) %}
+    <div class="table-scroll fit">
+      <table class="data track-table">
+        <thead><tr><th scope="col">{{ first }}</th><th scope="col" class="num">Games</th><th scope="col" class="num">We said</th><th scope="col" class="num">Favourite won</th></tr></thead>
+        <tbody>
+          {% for t in rows %}
+          <tr{% if not t.enough %} class="thin"{% endif %}>
+            <th scope="row">{{ t.label }}</th>
+            <td class="num">{{ t.games }}</td>
+            <td class="num">{{ t.said_pct }}%</td>
+            <td class="num">{{ t.won_pct }}% <span class="track-of">({{ t.favourite_wins }} of {{ t.games }})</span></td>
+          </tr>
+          {% endfor %}
+        </tbody>
+      </table>
+    </div>
+{% endmacro %}
+{% block content %}
+<section class="game-hero">
+  {% include "partials/wave.html" %}
+  <div class="wrap pred-wrap">
+    <p class="eyebrow">PWHL · How we've done</p>
+    <h1>How our predictions have done</h1>
+    <p class="lede">Every prediction we saved before a game, next to what happened. The good calls and the bad ones.</p>
+  </div>
+</section>
+<section class="block after-hero">
+  <div class="wrap pred-wrap">
+
+    {% if not r.games %}
+    <p class="card">No game with a saved prediction has finished yet this season. Once one has, it will be listed here, whichever way it went.</p>
+    {% else %}
+
+    <div class="track-top">
+      <div class="card track-stat"><strong>{{ r.games }}</strong><span>{{ "game" if r.games == 1 else "games" }} predicted</span></div>
+      <div class="card track-stat"><strong>{{ r.overall.said_pct }}%</strong><span>the chance we gave our favourites, on average</span></div>
+      <div class="card track-stat"><strong>{{ r.overall.won_pct }}%</strong><span>of those favourites won ({{ r.overall.favourite_wins }} of {{ r.games }})</span></div>
+    </div>
+    <p>A prediction that works is one where those last two numbers sit close together. If we say a team has a 60% chance, teams like that should win about 6 times in 10, and lose the other 4.</p>
+    {% if r.early %}
+    <p class="pred-note"><strong>Too early to judge.</strong> {{ r.games }} {{ "game is" if r.games == 1 else "games are" }} not enough to tell a good prediction from a lucky one. A gap of 10 points or more between those numbers is normal at this stage. We would want at least {{ min_games }} games before reading much into it.</p>
+    {% endif %}
+
+    <h2 class="squiggle">When we were more sure, were we more right?</h2>
+    <p class="muted">Games grouped by how big a favourite we named. "We said" is our average for the group.</p>
+    {{ tally_table(r.groups, "Chance we gave the favourite") }}
+    {% if r.groups | rejectattr("enough") | list %}<p class="fine">Greyed rows have fewer than 10 games, too few to say anything about.</p>{% endif %}
+
+    <h2 class="squiggle">Compared with the simple guesses</h2>
+    <ul class="track-list">
+      <li><strong>Our favourite won {{ r.overall.favourite_wins }} of {{ r.games }}.</strong></li>
+      <li><strong>Always choosing the home team</strong> would have been right {{ r.home_wins }} of {{ r.games }} times.</li>
+      <li><strong>A coin flip</strong> would expect about {{ (r.games / 2) | round | int }}.</li>
+    </ul>
+    <p>Most PWHL games are close to even, so none of these will ever look impressive. A 55% favourite that loses is not a mistake; it is the other 45% turning up. That is why we look at the table above first and this list second.</p>
+    <p class="fine">For the stats-minded: our score so far is {{ "%.3f" | format(r.score) }} (log loss; lower is better). A coin flip scores 0.693, so we are {{ "ahead of" if r.beats_coin_flip else "behind" }} one{% if r.early %}, though it is too early for that to mean much{% endif %}. <a href="/how-predictions-work">How the predictions work</a>.</p>
+
+    <h2 class="squiggle">Overtime</h2>
+    <p>We expected about <strong>{{ r.expected_long | round | int }}</strong> of these {{ r.games }} games to need overtime or a shootout. <strong>{{ r.went_long }}</strong> did.</p>
+
+    {% if r.surprises %}
+    <h2 class="squiggle">The results we saw coming least</h2>
+    <p class="muted">Upsets are part of the sport, and a prediction that never got one wrong would be lying about how sure it was.</p>
+    <ul class="track-list">
+      {% for c in r.surprises %}
+      <li><a href="/pwhl/games/{{ c.game_id }}">{{ c.winner }} beat {{ c.favourite }} {{ [c.home_goals, c.away_goals] | max }}-{{ [c.home_goals, c.away_goals] | min }}</a>{% if c.result_type == "OT" %} in overtime{% elif c.result_type == "SO" %} in a shootout{% endif %} on {{ day_of(c.start_utc) }}. We gave {{ c.winner }} a {{ (c.p_winner * 100) | round | int }}% chance.</li>
+      {% endfor %}
+    </ul>
+    {% endif %}
+
+    {% if r.months | length > 1 %}
+    <h2 class="squiggle">Month by month</h2>
+    {{ tally_table(r.months, "Month") }}
+    {% endif %}
+
+    <h2 class="squiggle">Every game</h2>
+    <p class="muted">Newest first. The percentage is the chance we gave our favourite before the game.</p>
+    <div class="table-scroll fit">
+      <table class="data track-table">
+        <thead><tr><th scope="col">Game</th><th scope="col">Our favourite</th><th scope="col">Result</th></tr></thead>
+        <tbody>
+          {% for c in r.calls %}
+          <tr>
+            <th scope="row"><a href="/pwhl/games/{{ c.game_id }}">{{ c.away }} at {{ c.home }}</a><span class="track-day">{{ day_of(c.start_utc) }}</span></th>
+            <td>{{ c.favourite }} {{ (c.p_favourite * 100) | round | int }}%</td>
+            <td><span class="track-mark {{ "hit" if c.favourite_won else "miss" }}">{{ "Won" if c.favourite_won else "Lost" }}</span> {{ c.away_goals }}-{{ c.home_goals }}{% if c.result_type == "OT" %} OT{% elif c.result_type == "SO" %} SO{% endif %}</td>
+          </tr>
+          {% endfor %}
+        </tbody>
+      </table>
+    </div>
+    <p class="fine">Scores are written away team first. "Won" and "Lost" say how our favourite did.</p>
+    {% endif %}
+
+    <h2 class="squiggle">How this page is kept honest</h2>
+    <ul class="track-list">
+      <li><strong>Saved before the game.</strong> Each prediction is stored with the time it was made, and one dated after the puck drops is refused.</li>
+      <li><strong>Never changed.</strong> A saved prediction cannot be edited or deleted afterwards.</li>
+      <li><strong>Nothing filled in later.</strong> {% if r.missing %}{{ r.missing }} finished {{ "game has" if r.missing == 1 else "games have" }} no prediction saved in time, and {{ "it is" if r.missing == 1 else "they are" }} left out, not guessed.{% else %}A game with no prediction saved in time would be left out, not guessed.{% endif %}</li>
+      <li><strong>The last word counts.</strong> Where we saved an early prediction and another on game day, this page uses the game-day one.</li>
+    </ul>
+    <p class="fine">For information and fun, not betting advice.</p>
+  </div>
+</section>
+{% endblock %}
