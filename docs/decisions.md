@@ -838,4 +838,6 @@ The PWHL's highlights are spread over thirteen YouTube channels and some games n
   Abstreiter 40 saves on 44 shots; Rattray 1 goal").
 - **Bio quotes:** a bio line over 40 words is cut to the piece that names the player; the
   league runs many unrelated facts together with "...".
-
+- **Follow-up, same day:** at most two college lines a game (real teammates first, then the
+  biggest group), since most players went to one of a dozen colleges and those lines were
+  filling the list; and a two-player former-team line names whose note it is.
