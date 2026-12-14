@@ -804,3 +804,19 @@ The PWHL's highlights are spread over thirteen YouTube channels and some games n
 - **No video:** "Highlights not posted yet" until 48 hours after the final, then "No official highlights were posted for this game", and the game is recorded in `highlight_gap` (marked filled if one turns up later).
 - **Override:** `/admin/highlights` (staff only) attaches a video to a game or removes one; a removed video is never brought back by the job. The same is available from the command line.
 - **First run.** The job's first run reads back to the start of the season. A dry run on 2026-12-14 against this season's 16 finished games: 15 matched to a short team highlight, 14 league full games turned away, no low-confidence matches, 14 quota units. The one gap (Hamilton at Montréal, December 5) has no short highlight anywhere: Hamilton's channel posts clips, Montréal posted only its press conference.
+
+## 2026-12-14: A track record page for the game predictions
+
+- **Decision:** `/pwhl/track-record` ("How we've done" in the PWHL menu) shows every finished
+  game of the season against the last prediction saved before it started. `predict/
+  track_record.py` does the sums (pure); `predict/read.py` loads the games.
+- **Leads with calibration, not right and wrong:** the top of the page sets the average chance
+  we gave our favourites beside how often they won, then the same by size of favourite. The
+  count against "always the home team" and a coin flip comes second, with the reason. This
+  matches what the methods page already says about not counting right and wrong.
+- **Honest by construction:** nothing is computed after the fact. A finished game with no
+  prediction saved in time is counted as missing and said so. Under 30 games the page says it is
+  too early to judge; a group under 10 games is greyed.
+- **The game-day prediction is the one judged**, since it is the last one saved before the game.
+- **PWHL only**, like the predictions themselves. Playoff chances are not scored here.
+

@@ -8,12 +8,13 @@ published. Where a game has several (an early one and a day-of one), the latest 
 
 from dataclasses import dataclass
 from datetime import datetime, timedelta
+from zoneinfo import ZoneInfo
 
 from sqlalchemy import text
 from sqlalchemy.orm import Session
 
 from undertow.data.models.competition import PWHL_ID
-from undertow.predict import season_sim
+from undertow.predict import season_sim, track_record
 
 
 @dataclass(frozen=True)
@@ -213,6 +214,51 @@ def week_view(
         )
         (recent if started else upcoming).append(card)
     return upcoming, recent[::-1]
+
+
+# ---- track record ----
+
+EASTERN = ZoneInfo("America/New_York")
+EARLY_RECORD_GAMES = track_record.EARLY_GAMES  # re-exported: `web` imports only this module
+
+_FINISHED = text(
+    """
+    SELECT g.id, g.start_utc, g.home_goals, g.away_goals, g.result_type,
+           h.city AS home_city, h.name AS home_name, a.city AS away_city, a.name AS away_name
+    FROM game g
+    JOIN pro_team h ON h.id = g.home_team_id
+    JOIN pro_team a ON a.id = g.away_team_id
+    WHERE g.season_id = ANY(:seasons) AND g.status = 'final' AND g.home_goals <> g.away_goals
+    ORDER BY g.start_utc, g.id
+    """
+)
+
+
+def season_record(session: Session, season_ids: list[int]) -> track_record.Record:
+    """Every finished game of these seasons against the last prediction stored before it
+    started. A game with none saved in time is counted as missing, never predicted afterwards."""
+    rows = session.execute(_FINISHED, {"seasons": list(season_ids)}).mappings().all()
+    predictions = latest_pregame_predictions(session, [r["id"] for r in rows])
+    calls = []
+    for r in rows:
+        p = predictions.get(r["id"])
+        if p is None:
+            continue
+        calls.append(
+            track_record.Call(
+                game_id=r["id"],
+                start_utc=r["start_utc"],
+                day=r["start_utc"].astimezone(EASTERN).date(),
+                home=r["home_city"] or r["home_name"],
+                away=r["away_city"] or r["away_name"],
+                home_goals=r["home_goals"],
+                away_goals=r["away_goals"],
+                result_type=r["result_type"],
+                p_home_win=p.p_home_win,
+                p_overtime=p.p_overtime,
+            )
+        )
+    return track_record.summarize(calls, missing=len(rows) - len(calls))
 
 
 # ---- playoff race ----

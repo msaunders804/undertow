@@ -58,6 +58,7 @@ CHECKS = (
     Check("/pwhl/records"),
     Check("/pwhl/predictions"),
     Check("/pwhl/playoff-race"),
+    Check("/pwhl/track-record"),
     Check("/how-predictions-work"),
     Check("/share", contains="/share/"),
     Check("/login"),
