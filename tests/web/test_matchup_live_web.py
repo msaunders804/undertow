@@ -21,6 +21,7 @@ from undertow.data.models import (
     SkaterGameStats,
 )
 from undertow.fantasy import auth, leagues, lineups, matchup_jobs, matchup_view
+from undertow.fantasy.season_calendar import EASTERN
 from undertow.web import accounts
 from undertow.web import app as web_app
 
@@ -43,8 +44,10 @@ def world(fantasy_db):
 
     T0 v T1 and T2 v T3 each week. Week 1 scores: 2, 4, 6, 6. Week 3 so far: T0 has 4.3, T1 has 2.3.
     """
+    # The site's weeks run on Eastern dates; a UTC date is a day ahead late on Sunday evenings.
     now = datetime.now(UTC)
-    monday = now.date() - timedelta(days=now.date().weekday())
+    today = now.astimezone(EASTERN).date()
+    monday = today - timedelta(days=today.weekday())
     with fantasy_db.begin() as conn:
         conn.execute(text("DELETE FROM player WHERE id >= :n"), {"n": BASE})
         conn.execute(text("DELETE FROM pro_team WHERE id = ANY(:t)"), {"t": [HOME, AWAY]})
