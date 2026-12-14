@@ -270,3 +270,31 @@ def test_the_gamecast_folds_the_pre_game_in(client):
     body = client.get("/pwhl/games/210").text
     assert "OT 3:42" in body
     assert '<details class="box pg-fold">' in body and "How they've met" in body
+
+
+def test_review_shows_official_highlights_or_says_there_are_none(client):
+    body = client.get("/pwhl/games/210").text
+    # An old game with no video: past 48 hours.
+    assert "No official highlights were posted for this game." in body
+    from undertow.data.models import GameHighlight
+
+    with Session(get_engine()) as s:
+        s.add_all(
+            [
+                GameHighlight(game_id=210, video_id="lowconfid01", channel_key="league",
+                              channel_title="The PWHL", confidence="low", source="auto"),
+                GameHighlight(game_id=210, video_id="abcDEF12345", channel_key="BOS",
+                              channel_title="Boston Fleet", confidence="high", source="auto"),
+            ]
+        )  # fmt: skip
+        s.commit()
+    body = client.get("/pwhl/games/210").text
+    assert 'data-video="abcDEF12345"' in body and "lowconfid01" not in body
+    assert "https://www.youtube-nocookie.com/embed/abcDEF12345" in body
+    assert "Highlights via Boston Fleet on YouTube." in body
+    # The recap is still all there.
+    assert "What stood out" in body
+
+
+def test_highlights_admin_is_for_staff_only(client):
+    assert client.get("/admin/highlights").status_code in (303, 401, 404)

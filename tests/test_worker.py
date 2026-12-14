@@ -5,6 +5,22 @@ from undertow.config import get_settings
 from undertow.worker.main import build_scheduler, try_acquire_scheduler_lock
 
 
+@pytest.fixture(autouse=True)
+def no_youtube_key(monkeypatch):
+    """The job list must not depend on a key in the developer's own .env."""
+    monkeypatch.setenv("YOUTUBE_API_KEY", "")
+    get_settings.cache_clear()
+    yield
+    get_settings.cache_clear()
+
+
+def test_highlights_job_runs_only_with_a_youtube_key(monkeypatch):
+    assert "highlights" not in {j.id for j in build_scheduler().get_jobs()}
+    monkeypatch.setenv("YOUTUBE_API_KEY", "test-key")
+    get_settings.cache_clear()
+    assert "highlights" in {j.id for j in build_scheduler().get_jobs()}
+
+
 def test_scheduler_has_heartbeat_and_the_draft_clock_even_without_a_feed():
     assert {j.id for j in build_scheduler().get_jobs()} == {
         "heartbeat",

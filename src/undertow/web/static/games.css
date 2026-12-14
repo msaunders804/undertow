@@ -347,3 +347,14 @@ table.data .mark-sm:not(:has(img)) { width: auto; height: auto; margin-right: 8p
 .cx-list li { align-items: flex-start; }
 .cx-note { display: block; margin-top: 2px; font-weight: 600; }
 .cx-source { display: block; margin-top: 2px; }
+
+/* Official highlights: YouTube's player, 16:9, full width on phones */
+.hl { margin-bottom: var(--space-5, 28px); }
+.hl-frame { position: relative; width: 100%; aspect-ratio: 16 / 9; border-radius: 12px; overflow: hidden; background: #000; }
+.hl-frame iframe, .hl-play { position: absolute; inset: 0; width: 100%; height: 100%; border: 0; }
+.hl-play { padding: 0; cursor: pointer; background: #000; }
+.hl-play img { width: 100%; height: 100%; object-fit: cover; display: block; }
+.hl-icon { position: absolute; top: 50%; left: 50%; width: 68px; height: 48px; margin: -24px 0 0 -34px; border-radius: 12px; background: rgba(0, 0, 0, .72); }
+.hl-icon::after { content: ""; position: absolute; top: 50%; left: 50%; margin: -10px 0 0 -6px; border-style: solid; border-width: 10px 0 10px 17px; border-color: transparent transparent transparent #fff; }
+.hl-play:hover .hl-icon, .hl-play:focus-visible .hl-icon { background: #f00; }
+.hl-credit { margin-top: 6px; }

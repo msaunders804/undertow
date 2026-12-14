@@ -1,0 +1,15 @@
+{
+  "_note": "Extra names a YouTube title may use for a team, by the team's code in pro_team. The team's own name, city, nickname and code are read from the database; this adds the rest (accent-free spellings, new brand names the feed may not carry yet, French). Matched as whole words; codes only in capitals.",
+  "BOS": ["Boston", "Fleet"],
+  "DET": ["Detroit", "Clutch", "Detroit Clutch"],
+  "HAM": ["Hamilton", "Havoc", "Hamilton Havoc"],
+  "MIN": ["Minnesota", "Frost"],
+  "MTL": ["Montreal", "Montréal", "Victoire", "Montreal Victoire", "Victoire de Montréal", "Victoire de Montreal"],
+  "NY": ["New York", "Sirens", "NYS"],
+  "OTT": ["Ottawa", "Charge"],
+  "SEA": ["Seattle", "Torrent"],
+  "SJ": ["San Jose", "San José", "Sea Lions", "San Jose Sea Lions", "SJS"],
+  "TOR": ["Toronto", "Sceptres"],
+  "VAN": ["Vancouver", "Goldeneyes", "Vancouver Goldeneyes"],
+  "VGS": ["Vegas", "Las Vegas", "Vanguards", "Vegas Vanguards", "Las Vegas Vanguards", "LV", "LVV"]
+}

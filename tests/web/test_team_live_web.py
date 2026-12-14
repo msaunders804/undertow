@@ -20,6 +20,7 @@ from undertow.data.models import (
 )
 from undertow.data.models.lineup import LineupLock
 from undertow.fantasy import auth, leagues, lineups
+from undertow.fantasy.season_calendar import EASTERN
 from undertow.web import accounts, team_live
 from undertow.web import app as web_app
 
@@ -40,7 +41,8 @@ def fresh():
 @pytest.fixture
 def world(fantasy_db):
     """A 4-team in-season league, a calendar for now, and teams 0 and 1 with a few players."""
-    today = datetime.now(UTC).date()
+    # The site's weeks run on Eastern dates; a UTC date is a day ahead late on Sunday evenings.
+    today = datetime.now(EASTERN).date()
     monday = today - timedelta(days=today.weekday())
     with fantasy_db.begin() as conn:
         conn.execute(text("DELETE FROM player WHERE id >= :n"), {"n": BASE})

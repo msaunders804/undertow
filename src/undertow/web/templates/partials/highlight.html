@@ -1,0 +1,36 @@
+{# Official highlights for a finished game (content/highlights_job.for_page). YouTube's own
+   player from youtube-nocookie.com; it loads only when tapped, so the page stays light. #}
+{% macro highlight_section(h, away, home) %}
+{% if h %}
+<section class="hl" aria-labelledby="hl-title">
+  <h2 id="hl-title" class="squiggle">Highlights</h2>
+  {% if h.state == "video" %}
+  <div class="hl-frame">
+    <button type="button" class="hl-play" data-video="{{ h.video_id }}" aria-label="Play the highlights of {{ away.short }} at {{ home.short }}">
+      <img src="https://i.ytimg.com/vi/{{ h.video_id }}/hqdefault.jpg" alt="" loading="lazy" width="480" height="360">
+      <span class="hl-icon" aria-hidden="true"></span>
+    </button>
+    <noscript><iframe src="https://www.youtube-nocookie.com/embed/{{ h.video_id }}" title="{{ h.title or 'Game highlights' }}" allow="encrypted-media; picture-in-picture; fullscreen" allowfullscreen loading="lazy"></iframe></noscript>
+  </div>
+  <p class="muted small hl-credit">{{ h.credit }}</p>
+  <script>
+    (function () {
+      var b = document.currentScript.parentNode.querySelector(".hl-play");
+      b.addEventListener("click", function () {
+        var f = document.createElement("iframe");
+        f.src = "https://www.youtube-nocookie.com/embed/" + b.dataset.video + "?autoplay=1&rel=0";
+        f.title = {{ (h.title or "Game highlights") | tojson }};
+        f.allow = "autoplay; encrypted-media; picture-in-picture; fullscreen";
+        f.allowFullscreen = true;
+        b.replaceWith(f);
+      });
+    })();
+  </script>
+  {% elif h.state == "none" %}
+  <p class="muted">No official highlights were posted for this game.</p>
+  {% else %}
+  <p class="muted">Highlights not posted yet. We add them here as soon as the league or either team puts them on YouTube.</p>
+  {% endif %}
+</section>
+{% endif %}
+{% endmacro %}

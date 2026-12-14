@@ -18,6 +18,7 @@ from undertow.data.models.fantasy import (
     LeagueSettings,
     User,
 )
+from undertow.data.models.highlights import GameHighlight, HighlightGap, YoutubeQuota
 from undertow.data.models.hockey import (
     Game,
     GoalieGameStats,
@@ -41,6 +42,9 @@ from undertow.data.models.research import (
 from undertow.data.models.waitlist import WaitlistSignup
 
 __all__ = [
+    "GameHighlight",
+    "HighlightGap",
+    "YoutubeQuota",
     "Competition",
     "GameSegment",
     "PlayerGameLine",
