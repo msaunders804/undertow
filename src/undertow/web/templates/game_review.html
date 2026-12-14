@@ -1,5 +1,6 @@
 {% extends "base.html" %}
 {% from "partials/connections.html" import connections_section %}
+{% from "partials/highlight.html" import highlight_section %}
 {% from "partials/help.html" import help %}
 {% from "partials/marks.html" import logo, face %}
 {% from "partials/game_parts.html" import flow_section, momentum_section, shot_map_section, team_numbers_section, box_section with context %}
@@ -56,6 +57,8 @@
 </section>
 <section class="block after-hero">
   <div class="wrap review">
+
+    {{ highlight_section(highlight, r.away, r.home) }}
 
     {% if takes %}
     <aside class="takes" aria-labelledby="takes-title">

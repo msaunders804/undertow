@@ -1,0 +1,17 @@
+{
+  "_note": "Official PWHL YouTube channels polled for game highlights (content/highlights_job.py). Every id here was resolved from its handle with channels.list forHandle (python -m undertow.content.highlights_job resolve @handle) on 2026-12-14; never guess one. 'key' is 'league' or the team's code in pro_team. Hamilton is left out: @PWHL_Hamilton exists but has no title or videos, so it could not be confirmed as the team's.",
+  "channels": [
+    {"key": "league", "handle": "@thepwhlofficial", "channel_id": "UCNKUkQV2R0JKakyE1vuC1lQ", "uploads": "UUNKUkQV2R0JKakyE1vuC1lQ", "title": "The PWHL"},
+    {"key": "BOS", "handle": "@PWHL_Boston", "channel_id": "UCuocIhnQvPAhk6eOopf0CfA", "uploads": "UUuocIhnQvPAhk6eOopf0CfA", "title": "Boston Fleet"},
+    {"key": "DET", "handle": "@PWHL__Detroit", "channel_id": "UCKSt3DAL_kM-jDMfnVYxIvQ", "uploads": "UUKSt3DAL_kM-jDMfnVYxIvQ", "title": "Detroit Clutch"},
+    {"key": "MIN", "handle": "@PWHL_Minnesota", "channel_id": "UCrKNGsjuu4b1CVBaCSBoGKA", "uploads": "UUrKNGsjuu4b1CVBaCSBoGKA", "title": "Minnesota Frost"},
+    {"key": "MTL", "handle": "@PWHL_Montreal", "channel_id": "UCawUKlNyjgrq7GGIsBbUPVw", "uploads": "UUawUKlNyjgrq7GGIsBbUPVw", "title": "Victoire de Montréal"},
+    {"key": "NY", "handle": "@PWHL_NewYork", "channel_id": "UC9G0qpYkLw74kSfaqa25oVw", "uploads": "UU9G0qpYkLw74kSfaqa25oVw", "title": "New York Sirens"},
+    {"key": "OTT", "handle": "@PWHL_Ottawa", "channel_id": "UC7jY9q19tO8U8RKkAHsNm4Q", "uploads": "UU7jY9q19tO8U8RKkAHsNm4Q", "title": "Ottawa Charge"},
+    {"key": "SEA", "handle": "@PWHL__Seattle", "channel_id": "UC3NYPPud40AIuTNrV9uU6Fw", "uploads": "UU3NYPPud40AIuTNrV9uU6Fw", "title": "Seattle Torrent"},
+    {"key": "SJ", "handle": "@PWHL_SanJose", "channel_id": "UC9O-lwLTiqwfN4cXBndOeZg", "uploads": "UU9O-lwLTiqwfN4cXBndOeZg", "title": "PWHL San Jose"},
+    {"key": "TOR", "handle": "@PWHL_Toronto", "channel_id": "UCrrHZ-iUANYcXL8VtXYdUrQ", "uploads": "UUrrHZ-iUANYcXL8VtXYdUrQ", "title": "Toronto Sceptres"},
+    {"key": "VAN", "handle": "@PWHL__Vancouver", "channel_id": "UCrE_gjwMq8NL3RBkSrwLDEg", "uploads": "UUrE_gjwMq8NL3RBkSrwLDEg", "title": "Vancouver Goldeneyes"},
+    {"key": "VGS", "handle": "@PWHL__LasVegas", "channel_id": "UCWd9y37JR75ulKNnopdXoHg", "uploads": "UUWd9y37JR75ulKNnopdXoHg", "title": "Vegas Vanguards"}
+  ]
+}

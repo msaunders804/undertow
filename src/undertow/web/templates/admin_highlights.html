@@ -1,0 +1,61 @@
+{% extends "base.html" %}
+{% block title %}Highlights | Staff | Undertow Sports{% endblock %}
+{% block head_extra %}<meta name="robots" content="noindex"><link rel="stylesheet" href="/static/stats.css?v={{ v }}">{% endblock %}
+{% block content %}
+<section class="block">
+  <div class="wrap wide">
+    <p><a href="/admin">‹ Staff overview</a></p>
+    <h1>Highlights</h1>
+    <p class="muted">Official YouTube highlights matched to the last {{ days }} days of games. Only high-confidence and hand-added videos are shown on the site.</p>
+    {% if message %}<p class="notice" role="status">{{ message }}</p>{% endif %}
+
+    <div class="tiles">
+      <div class="tile"><strong>{{ rep.matched | length }}</strong><span>games with highlights</span></div>
+      <div class="tile {% if rep.unmatched %}warn{% endif %}"><strong>{{ rep.unmatched | length }}</strong><span>games without</span></div>
+      <div class="tile {% if rep.low %}warn{% endif %}"><strong>{{ rep.low | length }}</strong><span>low-confidence matches to check</span></div>
+      <div class="tile"><strong>{{ rep.gaps | length }}</strong><span>games past 48 hours with none</span></div>
+    </div>
+
+    <h2>Add or remove a video</h2>
+    <form method="post" action="/admin/highlights" class="card">
+      <input type="hidden" name="csrf" value="{{ csrf_token }}">
+      <label>Game id <input name="game_id" inputmode="numeric" required></label>
+      <label>YouTube address or video id <input name="video" required></label>
+      <label>Channel <select name="channel">
+        <option value="league">The PWHL</option>
+        {% for c in channels %}<option value="{{ c.key }}">{{ c.title }}</option>{% endfor %}
+      </select></label>
+      <button class="btn" name="action" value="attach">Attach</button>
+      <button class="btn ghost" name="action" value="remove">Remove</button>
+    </form>
+
+    <h2>Games without highlights</h2>
+    {% if rep.unmatched %}<ul>{% for g in rep.unmatched %}<li><a href="/pwhl/games/{{ g }}">{{ labels[g] }}</a>{% if g in rep.gaps %} <span class="tag small">past 48 hours</span>{% endif %}</li>{% endfor %}</ul>
+    {% else %}<p class="muted">Every game has its highlights.</p>{% endif %}
+
+    <h2>Every match</h2>
+    <div class="table-scroll">
+    <table class="data">
+      <thead><tr><th scope="col">Game</th><th scope="col">Video</th><th scope="col">Channel</th><th scope="col">Confidence</th><th scope="col">Why</th><th scope="col"></th></tr></thead>
+      <tbody>
+      {% for r in rows %}
+      <tr{% if r.removed %} class="muted"{% endif %}>
+        <td><a href="/pwhl/games/{{ r.game_id }}">{{ labels.get(r.game_id, r.game_id) }}</a></td>
+        <td><a href="https://www.youtube.com/watch?v={{ r.video_id }}" rel="noopener" target="_blank">{{ r.title or r.video_id }}</a></td>
+        <td>{{ r.channel_title or r.channel_key }}</td>
+        <td>{{ r.source }}{% if r.source == "auto" %}, {{ r.confidence }}{% endif %}{% if r.removed %}, removed{% endif %}</td>
+        <td class="small">{{ r.reason }}</td>
+        <td>{% if not r.removed %}<form method="post" action="/admin/highlights"><input type="hidden" name="csrf" value="{{ csrf_token }}"><input type="hidden" name="game_id" value="{{ r.game_id }}"><input type="hidden" name="video" value="{{ r.video_id }}"><button class="btn ghost small" name="action" value="remove">Remove</button></form>
+        {% elif r.removed %}<form method="post" action="/admin/highlights"><input type="hidden" name="csrf" value="{{ csrf_token }}"><input type="hidden" name="game_id" value="{{ r.game_id }}"><input type="hidden" name="video" value="{{ r.video_id }}"><button class="btn ghost small" name="action" value="attach">Restore</button></form>{% endif %}</td>
+      </tr>
+      {% else %}<tr><td colspan="6" class="muted">No matches yet.</td></tr>{% endfor %}
+      </tbody>
+    </table>
+    </div>
+
+    <h2>YouTube quota</h2>
+    <p class="muted">Units spent per day (Pacific, when YouTube resets). The daily allowance is 10,000.</p>
+    <ul>{% for q in quota %}<li>{{ q.day }}: {{ q.units }} units in {{ q.calls }} calls</li>{% else %}<li class="muted">Nothing spent yet.</li>{% endfor %}</ul>
+  </div>
+</section>
+{% endblock %}

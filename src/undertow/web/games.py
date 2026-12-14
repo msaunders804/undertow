@@ -15,7 +15,15 @@ from sqlalchemy import select
 from sqlalchemy.orm import Session
 
 from undertow.config import get_settings
-from undertow.content import connections, game_review, gamecast, pregame, scoreboard, takes
+from undertow.content import (
+    connections,
+    game_review,
+    gamecast,
+    highlights_job,
+    pregame,
+    scoreboard,
+    takes,
+)
 from undertow.content.storylines import TIPS
 from undertow.data import get_session
 from undertow.data.models import ProTeam
@@ -234,6 +242,17 @@ async def scoreboard_strip(request: Request, session: Session = Depends(get_sess
     return response
 
 
+def game_highlight(session: Session, game_id: int):
+    """The official highlights for a finished game, or what to say instead. Never breaks the
+    page: on a failure the section is left out."""
+    try:
+        return highlights_job.for_page(session, game_id)
+    except Exception:
+        log.exception("highlights failed for game %s", game_id)
+        session.rollback()
+        return None
+
+
 def game_links(session: Session, game_id: int) -> list:
     """The connections between the players in a game. A storyline is never worth a broken
     page: a failure is logged and the section left out."""
@@ -264,9 +283,10 @@ async def game_page(
             if pre is not None:
                 extras = pregame_extras(session, pre)
         links = game_links(session, game_id) if (review or cast or pre) else []
-        return review, cast, pre, extras, team_logos(session), links
+        video = game_highlight(session, game_id) if review else None
+        return review, cast, pre, extras, team_logos(session), links, video
 
-    review, cast, pre, extras, logos, links = await run_in_threadpool(build)
+    review, cast, pre, extras, logos, links, video = await run_in_threadpool(build)
     if cast is None and pre is not None:
         response = render(request, "pregame.html", p=pre, logos=logos, links=links, **extras)
         response.headers["Cache-Control"] = PREGAME_CACHE
@@ -304,6 +324,7 @@ async def game_page(
         r=review,
         logos=logos,
         links=links,
+        highlight=video,
         ids=player_ids(review),
         faces=story_faces(review, player_ids(review)),
         kickers=KICKERS,

@@ -73,6 +73,8 @@ class Settings(BaseSettings):
     # Posting to the Facebook Page (see undertow.content.social_job). "off": no job. "preview":
     # nothing is posted; each post is emailed to ALERT_EMAIL instead. "live": posts are published.
     facebook_mode: str = "off"
+    # YouTube Data API key for the highlights job (content/highlights_job.py). Empty: no job.
+    youtube_api_key: str = ""
     facebook_page_id: str = ""
     # A Page access token with pages_manage_posts. A secret: set it only in the environment.
     facebook_page_token: str = ""

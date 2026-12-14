@@ -4,6 +4,8 @@
 import logging
 from datetime import UTC, datetime
 
+from undertow.content import highlights_job
+from undertow.content.youtube import YouTube
 from undertow.data.session import session_factory
 from undertow.ingest import jobs
 from undertow.ingest.feed import FeedError, HockeyTechFeed
@@ -69,6 +71,16 @@ def register_jobs(scheduler, settings, feed=NO_FEED) -> None:
         hours=1,
         next_run_time=datetime.now(UTC),
     )
+    if settings.youtube_api_key:
+        # Official highlight videos for the Game in Review. Every 30 minutes; it makes no calls
+        # when no game has finished in the last 8 days. The first run reads the whole season.
+        add(
+            lambda: highlights_job.poll(sf, YouTube(settings.youtube_api_key)),
+            "highlights",
+            "interval",
+            minutes=30,
+            next_run_time=datetime.now(UTC),
+        )
     if feed is None:
         return
     add(
