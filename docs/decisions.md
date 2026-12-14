@@ -841,3 +841,8 @@ The PWHL's highlights are spread over thirteen YouTube channels and some games n
 - **Follow-up, same day:** at most two college lines a game (real teammates first, then the
   biggest group), since most players went to one of a dozen colleges and those lines were
   filling the list; and a two-player former-team line names whose note it is.
+- **Changed the same day, at Megan's request:** the lines quoting a league bio that names an
+  opponent are gone (the detector is removed), and a shared college is a connection only when
+  the players were teammates there. The same school in different years is no longer shown.
+  College lines are grouped by school and years, so everyone in a line overlapped.
+
