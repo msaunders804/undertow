@@ -50,6 +50,7 @@ MAX_SHOWN = 6
 QUOTE_WORDS = 40  # a bio line quoted in full only up to this length
 MAX_TEAMMATE_PAIRS = 2
 MAX_NATIONAL = 2
+MAX_COLLEGE = 2  # lines about a shared college; the biggest groups of real teammates first
 # Milestones: points and goals every 25, goalie wins every 25, games every 50. A skater is
 # "near" a points milestone within this many points; goals and wins only when the next one is it.
 POINTS_STEP, GOALS_STEP, WINS_STEP, GAMES_STEP = 25, 25, 25, 50
@@ -631,6 +632,11 @@ def find(people: list[Person], ctx: Context) -> list[Connection]:
     shared_teams = grouped([c for c in shared_teams if frozenset(c.player_ids) not in pairs], ctx)
     shared_teams.sort(key=lambda c: (c.priority, -len(c.player_ids), c.text))
     out = grouped(out, ctx) + shared_teams[:MAX_TEAMMATE_PAIRS]
+    # Most players went to one of a dozen colleges, so every game has several such lines.
+    schools = [c for c in out if c.kind in ("college", "college_teammates")]
+    schools.sort(key=lambda c: (c.priority, -len(c.player_ids), c.text))
+    dropped = {id(c) for c in schools[MAX_COLLEGE:]}
+    out = [c for c in out if id(c) not in dropped]
     out.extend(national(home, away, ctx))
     out.sort(key=lambda c: (c.priority, -len(c.player_ids), c.text))
     return out
@@ -711,7 +717,7 @@ def note_for(c: Connection, notes: dict[int, str], people: dict[int, Person]) ->
     one's line, as before. A group of former players: each one who did something, by name."""
     if c.kind == "national":
         return ""
-    if len(c.player_ids) <= 2:
+    if len(c.player_ids) == 1 or (len(c.player_ids) == 2 and c.kind != "former_team"):
         return notes.get(c.player_ids[0], "")
     if c.kind != "former_team":
         return ""

@@ -472,5 +472,31 @@ def test_a_groups_note_names_each_player_who_did_something():
         "In this game: One 1 goal; Three 30 saves on 32 shots."
     )
     assert cx.note_for(cx.Connection("former_team", "…", (1,), 10), notes, people) == notes[1]
+    # Two former players: the note still says whose line it is.
+    pair = cx.Connection("former_team", "…", (3, 1), 10)
+    assert cx.note_for(pair, notes, people) == (
+        "In this game: Three 30 saves on 32 shots; One 1 goal."
+    )
+    assert cx.note_for(cx.Connection("college", "…", (1, 2), 25), notes, people) == notes[1]
     assert cx.note_for(cx.Connection("college", "…", (1, 2, 3), 25), notes, people) == ""
     assert cx.note_for(cx.Connection("national", "…", (1, 3), 35), notes, people) == ""
+
+
+def test_only_the_two_strongest_college_lines_are_kept():
+    def bio(school, years):
+        return (f"Played college hockey at {school} ({years}).",)
+
+    people = [
+        person(1, "Ann One", SJ, bio=bio("Clarkson", "2012-13")),
+        person(2, "Bea Two", MTL, bio=bio("Clarkson", "2019-20")),
+        person(3, "Cat Three", SJ, bio=bio("Yale", "2012-13")),
+        person(4, "Dee Four", MTL, bio=bio("Yale", "2019-20")),
+        person(5, "Eve Five", MTL, bio=bio("Yale", "2020-21")),
+        person(6, "Fay Six", SJ, bio=bio("Ohio State", "2021-22")),
+        person(7, "Gia Seven", MTL, bio=bio("Ohio State", "2021-22")),
+    ]
+    texts = [c.text for c in cx.find(people, ctx())]
+    assert texts == [
+        "Fay Six and Gia Seven were college teammates at Ohio State (2021-22).",  # teammates first
+        "Eve Five, Dee Four and Cat Three all played college hockey at Yale.",  # then the biggest
+    ]
