@@ -1,5 +1,5 @@
 """Storylines between the people in a game: who is facing a former team, who used to be
-teammates, who went to the same college or played for the same country, who was drafted by
+teammates, who were college teammates or played for the same country, who was drafted by
 tonight's opponent, whose birthday it is, who is playing close to where they were born, and who
 is near a milestone.
 
@@ -8,9 +8,9 @@ Where it comes from:
   into a game still counts) and box scores.
 - The league's player profiles (`player_bio`): birthplace, and the bio the league writes. Bios
   are prose, so they are read carefully: a college counts only in a line about college hockey
-  and only by a phrase from `schools.json`; "college teammates" is said only when the years
-  given in both bios overlap, otherwise "both played college hockey at". A teammate named in
-  a bio is quoted, not paraphrased.
+  and only by a phrase from `schools.json`, and two players are "college teammates" only when
+  the years given in both bios overlap. The same school in different years is not a connection,
+  and a bio is never quoted.
 
 Every sentence is templated from those facts. Shown on the pre-game page (and so the gamecast)
 and in the Game in Review, where a line on what the player did in this game is added.
@@ -47,10 +47,9 @@ from undertow.data.models.competition import PWHL_ID
 
 CACHE_SECONDS = 300
 MAX_SHOWN = 6
-QUOTE_WORDS = 40  # a bio line quoted in full only up to this length
 MAX_TEAMMATE_PAIRS = 2
 MAX_NATIONAL = 2
-MAX_COLLEGE = 2  # lines about a shared college; the biggest groups of real teammates first
+MAX_COLLEGE = 2  # lines about college teammates; the biggest groups first
 # Milestones: points and goals every 25, goalie wins every 25, games every 50. A skater is
 # "near" a points milestone within this many points; goals and wins only when the next one is it.
 POINTS_STEP, GOALS_STEP, WINS_STEP, GAMES_STEP = 25, 25, 25, 50
@@ -64,8 +63,6 @@ PRIORITY = {
     "milestone": 14,
     "college_teammates": 15,
     "homecoming": 18,
-    "named": 20,
-    "college": 25,
     "teammates": 30,
     "national": 35,
 }
@@ -328,22 +325,6 @@ def national_events(bio: tuple[str, ...], nationality: str) -> set[tuple[str, st
     return out
 
 
-def names_in(line: str, person: Person) -> bool:
-    return fold(person.name) in fold(line)
-
-
-def quote(line: str, person: Person) -> str:
-    """The part of a bio line worth quoting. The league runs many facts together with "...";
-    a long line is cut to the piece that names the player."""
-    if len(line.split()) <= QUOTE_WORDS:
-        return line
-    pieces = [piece.strip() for piece in re.split(r"\.{3,}|…", line) if piece.strip()]
-    for piece in pieces:
-        if names_in(piece, person):
-            return piece
-    return line
-
-
 # ---------------------------------------------------------------- pure: the detectors
 
 
@@ -460,33 +441,26 @@ def team_of(ctx: Context, team_id: int) -> Team | None:
 
 
 def college(a: Person, b: Person) -> Connection | None:
+    """College teammates: the same school in years that overlap. The same school at different
+    times is not a connection worth a line."""
     mine, theirs = colleges(a.bio), colleges(b.bio)
     for school in sorted(set(mine) & set(theirs)):
         overlap = mine[school] & theirs[school]
-        if overlap:
-            first, last = min(overlap), max(overlap)
-            span = f"{first}-{str(first + 1)[-2:]}"
-            if last > first:
-                span = f"{first}-{str(last + 1)[-2:]}"
-            text = f"{a.name} and {b.name} were college teammates at {school} ({span})."
-            kind = "college_teammates"
-        else:
-            text = f"{a.name} and {b.name} both played college hockey at {school}."
-            kind, span = "college", ""
+        if not overlap:
+            continue
+        first, last = min(overlap), max(overlap)
+        span = f"{first}-{str(first + 1)[-2:]}"
+        if last > first:
+            span = f"{first}-{str(last + 1)[-2:]}"
         return Connection(
-            kind, text, (a.id, b.id), PRIORITY[kind], source="league bios", where=school, span=span
+            "college_teammates",
+            f"{a.name} and {b.name} were college teammates at {school} ({span}).",
+            (a.id, b.id),
+            PRIORITY["college_teammates"],
+            source="league bios",
+            where=school,
+            span=span,
         )
-    return None
-
-
-def named(a: Person, b: Person, ctx: Context) -> Connection | None:
-    """A bio that names a player on the other side: quoted as the league wrote it."""
-    for line in a.bio:
-        if names_in(line, b):
-            other = team_of(ctx, b.team_id)
-            now = f", now with {other.short}" if other else ""
-            text = f"{a.name}'s league bio names {b.name}{now}: “{quote(line, b)}”"
-            return Connection("named", text, (a.id, b.id), PRIORITY["named"], source="league bio")
     return None
 
 
@@ -617,12 +591,9 @@ def find(people: list[Person], ctx: Context) -> list[Connection]:
     shared_teams: list[Connection] = []
     for a in away:
         for b in home:
-            for found in (college(a, b), named(a, b, ctx), named(b, a, ctx)):
-                if found is None:
-                    continue
-                key = frozenset(found.player_ids)
-                if key not in pairs or found.priority < pairs[key].priority:
-                    pairs[key] = found
+            found = college(a, b)
+            if found is not None:
+                pairs[frozenset(found.player_ids)] = found
             mates = teammates(a, b, ctx)
             if mates is not None:
                 shared_teams.append(mates)
@@ -632,8 +603,8 @@ def find(people: list[Person], ctx: Context) -> list[Connection]:
     shared_teams = grouped([c for c in shared_teams if frozenset(c.player_ids) not in pairs], ctx)
     shared_teams.sort(key=lambda c: (c.priority, -len(c.player_ids), c.text))
     out = grouped(out, ctx) + shared_teams[:MAX_TEAMMATE_PAIRS]
-    # Most players went to one of a dozen colleges, so every game has several such lines.
-    schools = [c for c in out if c.kind in ("college", "college_teammates")]
+    # Most players went to one of a dozen colleges, so a game can have several such lines.
+    schools = [c for c in out if c.kind == "college_teammates"]
     schools.sort(key=lambda c: (c.priority, -len(c.player_ids), c.text))
     dropped = {id(c) for c in schools[MAX_COLLEGE:]}
     out = [c for c in out if id(c) not in dropped]
@@ -651,19 +622,15 @@ def grouped(found: list[Connection], ctx: Context) -> list[Connection]:
     keys: dict[tuple, list[Connection]] = defaultdict(list)
     out: list[Connection] = []
     for c in found:
-        if not c.where or c.kind not in (
-            "former_team",
-            "teammates",
-            "college_teammates",
-            "college",
-        ):
+        if not c.where or c.kind not in ("former_team", "teammates", "college_teammates"):
             out.append(c)
         elif c.kind == "former_team":
             keys[(c.kind, c.where, c.span, ctx.side.get(c.player_ids[0]))].append(c)
         elif c.kind == "teammates":
             keys[(c.kind, c.where, c.span)].append(c)
         else:
-            keys[("college", c.where)].append(c)
+            # By school and years: everyone in a line was there in the same seasons.
+            keys[(c.kind, c.where, c.span)].append(c)
     for key, items in keys.items():
         ids = sorted({i for c in items for i in c.player_ids}, key=lambda i: (order.get(i, ""), i))
         if len(items) == 1 or any(i not in names for i in ids):
@@ -682,13 +649,7 @@ def grouped(found: list[Connection], ctx: Context) -> list[Connection]:
         elif key[0] == "teammates":
             text = f"{who} were {both} teammates in {where} {span}."
         else:
-            spans = {c.span for c in items if c.kind == "college_teammates"}
-            if len(spans) == 1 and all(c.kind == "college_teammates" for c in items):
-                text = f"{who} were {both} college teammates at {where} ({spans.pop()})."
-            elif spans:
-                text = f"{who} {both} played college hockey at {where}, some of them together."
-            else:
-                text = f"{who} {both} played college hockey at {where}."
+            text = f"{who} were {both} college teammates at {where} ({span})."
         out.append(replace(first, text=text, player_ids=tuple(ids), first_since=False, played=True))
     return out
 

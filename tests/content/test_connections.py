@@ -131,12 +131,10 @@ def test_college_teammates_when_the_years_overlap():
     )
 
 
-def test_same_school_years_apart_is_not_called_teammates():
+def test_same_school_years_apart_is_no_connection():
     a = person(20, "Old Grad", VAN, bio=("Captained the University of Wisconsin in 2012-13.",))
     b = person(21, "New Grad", SJ, bio=("A senior at the University of Wisconsin in 2024-25.",))
-    found = cx.college(a, b)
-    assert found.kind == "college"
-    assert found.text == "Old Grad and New Grad both played college hockey at Wisconsin."
+    assert cx.college(a, b) is None  # the same school years apart is not a connection
 
 
 def test_a_school_counts_only_in_a_line_about_college():
@@ -150,15 +148,6 @@ def test_season_years():
     assert cx.season_years("in 2021-22") == {2021}
     assert cx.season_years("from 2019-2023") == {2019, 2020, 2021, 2022}
     assert cx.season_years("won the 2023 Frozen Four") == {2022}
-
-
-def test_a_bio_that_names_a_player_on_the_other_side_is_quoted():
-    line = "Served as co-captain at Quinnipiac in 2022-23, along with Lexie Adzija."
-    a = person(30, "Zoe Boyd", VAN, "D", bio=(line,))
-    b = person(31, "Lexie Adzija", SJ)
-    found = cx.named(a, b, ctx(home=VAN))
-    assert found.text == f"Zoe Boyd's league bio names Lexie Adzija, now with San Jose: “{line}”"
-    assert found.source == "league bio"
 
 
 def test_national_teammates_are_grouped_by_event():
@@ -420,20 +409,20 @@ def test_a_college_is_one_line_however_many_players_went_there():
         "Ohio State (2021-22)."
     )
     assert line.source == "league bios" and len(line.player_ids) == 3
-    # Different years: only said to be the same school, with "some of them together".
+    # Someone at the same school a decade earlier is not in the line, or in any line.
     mixed = same_year + [person(4, "Old Timer", MTL, bio=bio("2012-13"))]
     (line,) = cx.find(mixed, ctx())
-    assert line.text == (
-        "Madison Bizal, Jenn Gardiner, Gabby Rosenthal and Old Timer all played college "
-        "hockey at Ohio State, some of them together."
-    )
-    never = [
-        person(1, "Ann One", SJ, bio=bio("2021-22")),
-        person(4, "Old Timer", MTL, bio=bio("2012-13")),
-        person(5, "Eve Elder", MTL, bio=bio("2008-09")),
+    assert "Old Timer" not in line.text and len(line.player_ids) == 3
+    # Teammates in different years at one school: a line for each set of years.
+    later = same_year + [
+        person(6, "Fay Six", SJ, bio=bio("2023-24")),
+        person(7, "Gia Seven", MTL, bio=bio("2023-24")),
     ]
-    (line,) = cx.find(never, ctx())
-    assert line.text == "Eve Elder, Ann One and Old Timer all played college hockey at Ohio State."
+    assert sorted(c.text for c in cx.find(later, ctx())) == [
+        "Fay Six and Gia Seven were college teammates at Ohio State (2023-24).",
+        "Madison Bizal, Jenn Gardiner and Gabby Rosenthal were all college teammates at "
+        "Ohio State (2021-22).",
+    ]
 
 
 def test_old_teammates_from_one_club_are_one_line():
@@ -445,22 +434,6 @@ def test_old_teammates_from_one_club_are_one_line():
     ]
     (line,) = cx.find(people, ctx())
     assert line.text == "Ann One, Cat Three and Bea Two were all teammates in Toronto last season."
-
-
-def test_a_long_bio_line_is_quoted_only_where_it_names_the_player():
-    long_line = (
-        "Was the first player from her province to play in the league...Parents are Sean and "
-        "Susan, who are both cardiologists...Has two brothers, Michael and Chris...Loves to "
-        "fish and to cook for the whole team on the road...Grew up playing minor hockey with "
-        "Emma Maltais...Volunteers with a youth reading programme every summer at home"
-    )
-    a = person(1, "Maggie Connors", SJ, bio=(long_line,))
-    b = person(2, "Emma Maltais", MTL)
-    found = cx.named(a, b, ctx())
-    assert found.text == (
-        "Maggie Connors's league bio names Emma Maltais, now with Montréal: "
-        "“Grew up playing minor hockey with Emma Maltais”"
-    )
 
 
 def test_a_groups_note_names_each_player_who_did_something():
@@ -477,26 +450,26 @@ def test_a_groups_note_names_each_player_who_did_something():
     assert cx.note_for(pair, notes, people) == (
         "In this game: Three 30 saves on 32 shots; One 1 goal."
     )
-    assert cx.note_for(cx.Connection("college", "…", (1, 2), 25), notes, people) == notes[1]
-    assert cx.note_for(cx.Connection("college", "…", (1, 2, 3), 25), notes, people) == ""
+    assert cx.note_for(cx.Connection("teammates", "…", (1, 2), 30), notes, people) == notes[1]
+    assert cx.note_for(cx.Connection("college_teammates", "…", (1, 2, 3), 15), notes, people) == ""
     assert cx.note_for(cx.Connection("national", "…", (1, 3), 35), notes, people) == ""
 
 
-def test_only_the_two_strongest_college_lines_are_kept():
-    def bio(school, years):
-        return (f"Played college hockey at {school} ({years}).",)
+def test_only_the_two_biggest_college_lines_are_kept():
+    def bio(school):
+        return (f"Played college hockey at {school} (2021-22).",)
 
     people = [
-        person(1, "Ann One", SJ, bio=bio("Clarkson", "2012-13")),
-        person(2, "Bea Two", MTL, bio=bio("Clarkson", "2019-20")),
-        person(3, "Cat Three", SJ, bio=bio("Yale", "2012-13")),
-        person(4, "Dee Four", MTL, bio=bio("Yale", "2019-20")),
-        person(5, "Eve Five", MTL, bio=bio("Yale", "2020-21")),
-        person(6, "Fay Six", SJ, bio=bio("Ohio State", "2021-22")),
-        person(7, "Gia Seven", MTL, bio=bio("Ohio State", "2021-22")),
+        person(1, "Ann One", SJ, bio=bio("Clarkson")),
+        person(2, "Bea Two", MTL, bio=bio("Clarkson")),
+        person(3, "Cat Three", SJ, bio=bio("Yale")),
+        person(4, "Dee Four", MTL, bio=bio("Yale")),
+        person(5, "Eve Five", MTL, bio=bio("Yale")),
+        person(6, "Fay Six", SJ, bio=bio("Ohio State")),
+        person(7, "Gia Seven", MTL, bio=bio("Ohio State")),
     ]
     texts = [c.text for c in cx.find(people, ctx())]
     assert texts == [
-        "Fay Six and Gia Seven were college teammates at Ohio State (2021-22).",  # teammates first
-        "Eve Five, Dee Four and Cat Three all played college hockey at Yale.",  # then the biggest
+        "Eve Five, Dee Four and Cat Three were all college teammates at Yale (2021-22).",
+        "Ann One and Bea Two were college teammates at Clarkson (2021-22).",
     ]
