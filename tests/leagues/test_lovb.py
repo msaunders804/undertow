@@ -8,7 +8,7 @@ from lovb_fixture import ATL, ATX, HOU, LA, MAD, NEB, item, opening_week, page
 from sqlalchemy import text
 from sqlalchemy.orm import Session, sessionmaker
 
-from undertow.content import league_standings, league_view
+from undertow.content import league_standings, league_view, scoreboard
 from undertow.data import get_engine
 from undertow.data.scope import competition_id
 from undertow.ingest import lovb as site
@@ -258,6 +258,106 @@ def test_the_league_pages_show_matches_standings_and_teams(db, monkeypatch):
     finally:
         monkeypatch.delenv("LEAGUES")
         get_settings.cache_clear()
+        web_app.create_app()
+
+
+@pytest.mark.db
+def test_the_score_strip_shows_a_league_read_from_a_schedule(db):
+    sf = sessionmaker(db)
+    html = page(opening_week(first_id="157", first_sets=FIVE))
+    lovb.sync(sf, FakeSite(html), 2027, datetime(2026, 12, 17, 6, tzinfo=UTC))
+    # Friday evening: Atlanta-Madison started an hour ago, Houston-LA is an hour off.
+    now = datetime(2026, 12, 19, 0, 30, tzinfo=UTC)
+    with Session(db) as s:
+        board = scoreboard.build_league(s, "lovb", "LOVB", now)
+    seen = [(t.state, t.away.code, t.home.code, t.label) for t in board.tiles]
+    assert seen == [
+        ("live", "MAD", "ATL", "Under way"),
+        ("upcoming", "LA", "HOU", "8:00 PM ET"),  # the next day of matches only, not Dec 26
+        ("final", "NEB", "ATX", "Final"),
+    ]
+    live, _, final = board.tiles
+    assert (live.away_score, live.home_score) == (None, None)  # no score until it ends
+    assert (final.away_score, final.home_score, final.winner) == (2, 3, final.home.id)
+    assert final.href == f"/lovb/games/{final.game_id}" and final.league_name == "LOVB"
+    assert board.live
+    # Four hours after its start, a match with no result stops being called under way.
+    with Session(db) as s:
+        late = scoreboard.build_league(s, "lovb", "LOVB", now + timedelta(hours=5))
+    assert "live" not in {t.state for t in late.tiles}
+    with Session(db) as s:
+        assert scoreboard.build_league(s, "nope", "Nope", now).tiles == []
+
+
+def test_leagues_together_go_live_then_next_by_time_then_newest_result():
+    def tile(game_id, state, hours, league):
+        team = scoreboard.Team(id=game_id, code="AAA", name="A", city="A")
+        return scoreboard.Tile(
+            game_id=game_id, state=state, away=team, home=team, away_score=None,
+            home_score=None, label="", href=None, league=league,
+            start_utc=datetime(2026, 12, 16, tzinfo=UTC) + timedelta(hours=hours),
+        )  # fmt: skip
+
+    hockey = scoreboard.Scoreboard(
+        [
+            tile(1, "upcoming", 30, "pwhl"),
+            tile(2, "final", -40, "pwhl"),
+            tile(3, "final", -90, "pwhl"),
+        ]
+    )
+    volley = scoreboard.Scoreboard(
+        [
+            tile(4, "live", -1, "lovb"),
+            tile(5, "upcoming", 20, "lovb"),
+            tile(6, "final", -60, "lovb"),
+        ]
+    )
+    together = scoreboard.combined([hockey, volley])
+    assert [t.game_id for t in together.tiles] == [4, 5, 1, 2, 6, 3]
+
+
+@pytest.mark.db
+def test_the_strip_has_a_league_picker_once_two_leagues_are_on(db, monkeypatch):
+    sf = sessionmaker(db)
+    recent = datetime.now(UTC) - timedelta(days=1)
+    stamp = recent.strftime("%Y-%m-%dT%H:%M:%S.000Z")
+    lovb.sync(sf, FakeSite(page([item("157", ATX, NEB, stamp, FIVE)])), 2027, datetime.now(UTC))
+    scoreboard.clear_cache()
+    from undertow.config import get_settings
+
+    # One league: no picker, and tiles do not name the league.
+    client = TestClient(web_app.create_app(), follow_redirects=False)
+    alone = client.get("/pwhl/games").text
+    assert 'id="scorebar" data-src="/scoreboard"' in alone and 'id="scores-league"' not in alone
+    assert "tk-league" not in client.get("/scoreboard").text
+    assert "/lovb/games/" not in client.get("/scoreboard?league=lovb").text  # switched off
+
+    monkeypatch.setenv("LEAGUES", "pwhl,lovb")
+    get_settings.cache_clear()
+    try:
+        client = TestClient(web_app.create_app(), follow_redirects=False)
+        for address in ("/", "/pwhl/games", "/lovb/games"):
+            html = client.get(address).text
+            assert '<select id="scores-league"' in html, address
+            assert '<option value="all">All leagues</option>' in html
+            assert '<option value="pwhl">PWHL</option>' in html
+            assert '<option value="lovb">LOVB</option>' in html
+        assert 'id="scorebar"' not in client.get("/about").text
+        everything = client.get("/scoreboard")
+        assert everything.status_code == 200 and "<html" not in everything.text
+        assert '<span class="tk-league">LOVB</span>Final' in everything.text
+        assert 'aria-label="LOVB: Nebraska 2, Austin 3, Final: game review"' in everything.text
+        assert "<img" not in everything.text  # no league marks for LOVB
+        assert client.get("/scoreboard?league=all").text == everything.text
+        assert client.get("/scoreboard?league=zzz").text == everything.text  # an old saved choice
+        only = client.get("/scoreboard?league=lovb").text
+        assert "/lovb/games/" in only and "tk-league" not in only
+        hockey = client.get("/scoreboard?league=PWHL").text
+        assert "/lovb/games/" not in hockey and "tk-league" not in hockey
+    finally:
+        monkeypatch.delenv("LEAGUES")
+        get_settings.cache_clear()
+        scoreboard.clear_cache()
         web_app.create_app()
 
 

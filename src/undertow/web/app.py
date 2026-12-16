@@ -30,6 +30,7 @@ from undertow.web import (
     playoffs,
     predictions,
     records,
+    scores,
     security,
     share,
     stats,
@@ -293,6 +294,7 @@ def create_app() -> FastAPI:
     ):
         app.include_router(league_router, prefix=pwhl.url())
     app.include_router(share.router)
+    app.include_router(scores.router)
 
     @app.get(pwhl.url(), include_in_schema=False)
     async def pwhl_home() -> Response:

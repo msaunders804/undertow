@@ -1,17 +1,17 @@
-{# The score strip at the top of the PWHL's pages (`web/games.py` serves it on its own, and
-   base.html loads it). Live games on the left, then what's next, then the last week's results, newest first. #}
+{# The score strip at the top of the site (`web/scores.py` serves it on its own, and base.html
+   loads it). With several leagues together (`tagged`), each tile names its league. Live games on the left, then what's next, then the last week's results, newest first. #}
 {% macro side(team, score, won) -%}
 <span class="tk-team{% if won %} is-winner{% endif %}">
-  <span class="tk-logo">{% if logos.get(team.id) %}<img src="{{ logos.get(team.id) }}" alt="" loading="lazy" width="32" height="32" onerror="this.remove()">{% endif %}</span>
+  {% if logos.get(team.id) %}<span class="tk-logo"><img src="{{ logos.get(team.id) }}" alt="" loading="lazy" width="32" height="32" onerror="this.remove()"></span>{% endif %}
   <span class="tk-code">{{ team.code }}</span>
   {% if score is not none %}<span class="tk-score">{{ score }}</span>{% endif %}
 </span>
 {%- endmacro %}
 <div class="tk-list" data-live="{{ 1 if board.live else 0 }}">
   {% for t in board.tiles %}
-  {% set said %}{{ t.away.short }} {{ t.away_score if t.away_score is not none else '' }}, {{ t.home.short }} {{ t.home_score if t.home_score is not none else '' }}, {{ t.label }}{% if t.state == "final" and t.href %}: game review{% elif t.state == "live" %}: follow it live{% elif t.href %}: before the game{% endif %}{% endset %}
+  {% set said %}{% if tagged %}{{ t.league_name }}: {% endif %}{{ t.away.short }} {{ t.away_score if t.away_score is not none else '' }}, {{ t.home.short }} {{ t.home_score if t.home_score is not none else '' }}, {{ t.label }}{% if t.state == "final" and t.href %}: game review{% elif t.state == "live" %}: follow it live{% elif t.href %}: before the game{% endif %}{% endset %}
   {% if t.href %}<a class="tk-tile is-{{ t.state }}" href="{{ t.href }}" aria-label="{{ said | trim }}">{% else %}<div class="tk-tile is-{{ t.state }}" role="group" aria-label="{{ said | trim }}">{% endif %}
-    <span class="tk-label">{% if t.state == "live" %}<span class="tk-dot" aria-hidden="true"></span>{% endif %}{{ t.label }}</span>
+    <span class="tk-label">{% if t.state == "live" %}<span class="tk-dot" aria-hidden="true"></span>{% endif %}{% if tagged %}<span class="tk-league">{{ t.league_name }}</span>{% endif %}{{ t.label }}</span>
     {{ side(t.away, t.away_score, t.winner == t.away.id) }}
     {{ side(t.home, t.home_score, t.winner == t.home.id) }}
   {% if t.href %}</a>{% else %}</div>{% endif %}

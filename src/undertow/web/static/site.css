@@ -271,9 +271,19 @@ a.tk-tile:focus-visible { outline: 2px solid var(--focus); outline-offset: -2px;
 .tk-step:first-child { border-right: 1px solid var(--border); }
 .tk-step:last-child { border-left: 1px solid var(--border); }
 .tk-step:hover { color: var(--text); background: var(--surface-2); }
+/* The league picker at the left of the strip, and the league named on each tile. */
+.tk-pick { flex: none; display: grid; align-content: center; gap: 6px; padding: 10px 14px; border-right: 1px solid var(--border); }
+.tk-pick-word { color: var(--text-muted); font-size: 0.72rem; font-weight: 700; text-transform: uppercase; letter-spacing: 0.08em; }
+.tk-pick select { min-height: 40px; max-width: 132px; padding: 6px 8px; border: 1px solid var(--border); border-radius: 8px; background: var(--bg); color: var(--text); font: inherit; font-size: 0.9rem; font-weight: 600; }
+.tk-pick select:focus-visible { outline: 2px solid var(--focus); outline-offset: 2px; }
+.tk-league { flex: none; padding: 1px 6px; border-radius: 999px; border: 1px solid var(--border); color: var(--text-muted); font-size: 0.68rem; letter-spacing: 0.04em; }
+.tk-tile.is-live .tk-league { color: var(--text-muted); }
+.tk-none { margin: 0; padding: 0 20px; height: 100%; display: flex; align-items: center; color: var(--text-muted); font-size: 0.95rem; }
 @media (max-width: 640px) {
   .tk-step { display: none; }
   .tk-tile { width: calc(100vw / 2.5); padding: 10px 14px; }
+  .tk-pick { padding: 8px 10px; }
+  .tk-pick select { max-width: 122px; padding: 6px 4px; font-size: 0.8rem; }
   .tk-team { font-size: 0.95rem; gap: 8px; }
   .tk-label { font-size: 0.72rem; }
 }

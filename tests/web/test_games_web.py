@@ -204,11 +204,16 @@ def test_scoreboard_is_short_lived_while_a_game_is_on(client):
     assert 'class="tk-tile is-live" href="/pwhl/games/326"' in strip.text  # the gamecast
 
 
-def test_scoreboard_slot_is_on_pwhl_pages_and_the_front_page_only(client):
-    assert 'id="scorebar" data-src="/pwhl/scoreboard"' in client.get("/pwhl/games").text
+def test_scoreboard_slot_is_on_league_pages_and_the_front_page_only(client):
+    assert 'id="scorebar" data-src="/scoreboard"' in client.get("/pwhl/games").text
     assert 'id="scorebar"' in client.get("/").text
     assert 'id="scorebar"' not in client.get("/share").text
     assert 'id="scorebar"' not in client.get("/about").text
+    assert 'id="scores-league"' not in client.get("/").text  # one league: nothing to pick
+    # The strip itself: the same games at the site-wide address and the PWHL's old one.
+    strip = client.get("/scoreboard")
+    assert strip.status_code == 200 and strip.headers["x-robots-tag"] == "noindex"
+    assert strip.text == client.get("/pwhl/scoreboard").text
 
 
 def test_a_game_being_played_shows_its_gamecast_then_its_review(client):
