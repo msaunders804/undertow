@@ -1,5 +1,6 @@
-"""The score strip along the top of the PWHL's pages: games being played now on the left, then
-the next day of games, then the last week's results, newest first.
+"""The score strip along the top of the site: games being played now on the left, then the
+next day of games, then the last week's results, newest first. `build` is the PWHL's;
+`build_league` is any other league's; `combined` puts leagues side by side for the picker.
 
 Read-only, from stored data only. Scores and the live status are as fresh as the worker's live
 poll (`ingest.jobs.poll_live`, every 90 seconds). The game clock shown while a game is on is the
@@ -20,6 +21,7 @@ from undertow.content.game_facts import Team, period_label, period_number
 from undertow.content.game_review import eastern, time_text
 from undertow.data.models import Game, ProTeam, SkaterGameStats
 from undertow.data.models.competition import PWHL_ID
+from undertow.data.scope import competition_id
 
 CACHE_SECONDS = 20  # every page asks for the strip; one read serves them all for a few seconds
 LOOKAHEAD_DAYS = 7  # how far ahead the next day of games is looked for
@@ -50,6 +52,9 @@ class Tile:
     home_score: int | None
     label: str  # "Final/OT", "2nd period", "Sat 7:00 PM ET"
     href: str | None  # pre-game, gamecast while live, then the Game in Review once there is one
+    league: str = "pwhl"  # the league's slug, for the picker
+    league_name: str = "PWHL"
+    start_utc: datetime | None = None  # for ordering leagues together
 
     @property
     def winner(self) -> int | None:
@@ -170,9 +175,81 @@ def build(session: Session, now: datetime | None = None, url_prefix: str = "/pwh
                 home_score=g.home_goals if shown else None,
                 label=label,
                 href=href,
+                start_utc=g.start_utc,
             )
         )
     return Scoreboard(tiles)
+
+
+UNDER_WAY_FOR = timedelta(hours=4)  # a match with no result yet counts as being played this long
+
+
+def build_league(session: Session, slug: str, name: str, now: datetime | None = None) -> Scoreboard:
+    """The same three groups for a league read from a schedule (LOVB, MLV). Its results arrive
+    when a match ends, so a match being played shows "Under way" and no score."""
+    now = now or datetime.now(UTC)
+    comp = competition_id(session, slug)
+    if comp is None:
+        return Scoreboard([])
+    teams = {
+        t.id: Team(id=t.id, code=t.code, name=t.name, city=t.city)
+        for t in session.scalars(select(ProTeam).where(ProTeam.competition_id == comp))
+    }
+    games = list(
+        session.scalars(
+            select(Game)
+            .where(
+                Game.competition_id == comp,
+                Game.start_utc >= now - timedelta(days=RESULT_DAYS),
+                Game.start_utc <= now + timedelta(days=LOOKAHEAD_DAYS),
+            )
+            .order_by(Game.start_utc, Game.id)
+        )
+    )
+    finals = [g for g in games if g.status == "final" and g.start_utc <= now][::-1]
+    open_ = [g for g in games if g.status != "final"]
+    live = [g for g in open_ if g.start_utc <= now < g.start_utc + UNDER_WAY_FOR]
+    later = [g for g in open_ if g.start_utc > now]
+    if later:
+        first_day = eastern(later[0].start_utc).date()
+        later = [g for g in later if eastern(g.start_utc).date() == first_day]
+    tiles = []
+    for state, group in (("live", live), ("upcoming", later), ("final", finals)):
+        for g in group:
+            if g.home_team_id not in teams or g.away_team_id not in teams:
+                continue
+            label = {"live": "Under way", "final": "Final"}.get(state) or upcoming_label(
+                g.start_utc, now
+            )
+            tiles.append(
+                Tile(
+                    game_id=g.id,
+                    state=state,
+                    away=teams[g.away_team_id],
+                    home=teams[g.home_team_id],
+                    away_score=g.away_goals if state == "final" else None,
+                    home_score=g.home_goals if state == "final" else None,
+                    label=label,
+                    href=f"/{slug}/games/{g.id}",
+                    league=slug,
+                    league_name=name,
+                    start_utc=g.start_utc,
+                )
+            )
+    return Scoreboard(tiles)
+
+
+def combined(boards: list[Scoreboard]) -> Scoreboard:
+    """Several leagues as one strip: everything being played, then what is next by start time,
+    then results, newest first."""
+    tiles = [t for board in boards for t in board.tiles]
+    far = datetime.max.replace(tzinfo=UTC)
+
+    def of(state: str, newest_first: bool = False) -> list[Tile]:
+        rows = [t for t in tiles if t.state == state]
+        return sorted(rows, key=lambda t: t.start_utc or far, reverse=newest_first)
+
+    return Scoreboard([*of("live"), *of("upcoming"), *of("final", newest_first=True)])
 
 
 _lock = threading.Lock()
@@ -191,7 +268,23 @@ def get(session: Session) -> Scoreboard:
     return board
 
 
+_league_cache: dict[str, tuple[float, Scoreboard]] = {}
+
+
+def get_league(session: Session, slug: str, name: str) -> Scoreboard:
+    """`build_league`, kept for the same few seconds."""
+    with _lock:
+        hit = _league_cache.get(slug)
+        if hit is not None and time.monotonic() < hit[0]:
+            return hit[1]
+    board = build_league(session, slug, name)
+    with _lock:
+        _league_cache[slug] = (time.monotonic() + CACHE_SECONDS, board)
+    return board
+
+
 def clear_cache() -> None:
     global _cached
     with _lock:
         _cached = None
+        _league_cache.clear()

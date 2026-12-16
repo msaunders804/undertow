@@ -846,3 +846,12 @@ The PWHL's highlights are spread over thirteen YouTube channels and some games n
   the players were teammates there. The same school in different years is no longer shown.
   College lines are grouped by school and years, so everyone in a line overlapped.
 
+## 2026-12-16: One score strip for every league, with a picker
+
+- **What:** the strip at the top of the home page and every league page now comes from `/scoreboard` and shows all the leagues that are switched on, mixed: what is being played, then what is next by start time, then results, newest first. A picker at its left narrows it to one league (`?league=pwhl`), and the choice is kept on the device (`localStorage`, nothing sent to us). With one league on there is no picker and nothing changes.
+- **Why:** Megan asked for it on LOVB's opening day; the strip was PWHL-only, so a volleyball match would not have appeared anywhere at the top of the site.
+- **League tag:** in the all-leagues view each tile names its league, since "ATL" and "MIN" are team codes in more than one. A single league's view leaves the tag off.
+- **Leagues read from a schedule (LOVB, MLV):** we only learn a result when the match ends, so a match within four hours of its start with no result says "Under way" with no score. After four hours with no result it leaves the strip until the result arrives.
+- **Default is all leagues on every page,** including a league's own pages, because that is what was asked for. A saved choice for a league that is later switched off falls back to all.
+- **Kept:** `/pwhl/scoreboard` still answers, for pages cached before this change.
+

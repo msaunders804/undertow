@@ -35,11 +35,20 @@
 <body data-section="{{ site_section | default('') }}"{% if site_league is defined %} data-league="{{ site_league.slug }}"{% endif %}>
   <a class="skip" href="#main">Skip to content</a>
   {% block scoreboard %}
-  {# The PWHL's scores: live games, what's next, and the last week's results. Loaded after
-     the page (it is cached for seconds, the page for minutes) and refreshed every minute while
-     a game is on. #}
-  {% if (site_in_league and site_league.slug == "pwhl") or site_section in ("", "home") %}
-  <section class="scorebar" id="scorebar" data-src="/pwhl/scoreboard" aria-label="PWHL scores">
+  {# Scores: what is being played, what's next, and the last week's results. Loaded after the
+     page (it is cached for seconds, the page for minutes) and refreshed every minute while a
+     game is on. With more than one league it shows them all, and the picker narrows it to one;
+     the choice is remembered on this device. #}
+  {% if site_in_league or site_section in ("", "home") %}
+  <section class="scorebar" id="scorebar" data-src="/scoreboard" aria-label="Scores">
+    {% if site_leagues | default([]) | length > 1 %}
+    <label class="tk-pick"><span class="tk-pick-word">Scores</span>
+      <select id="scores-league" aria-label="Which league's scores to show">
+        <option value="all">All leagues</option>
+        {% for of in site_leagues %}<option value="{{ of.slug }}">{{ of.name }}</option>{% endfor %}
+      </select>
+    </label>
+    {% endif %}
     <button type="button" class="tk-step" data-step="-1" aria-label="Earlier games" hidden>‹</button>
     <div class="tk-scroll" tabindex="-1"></div>
     <button type="button" class="tk-step" data-step="1" aria-label="Later games" hidden>›</button>
@@ -51,21 +60,41 @@
       var steps = bar.querySelectorAll(".tk-step");
       var timer = null;
       var moved = false;  // once the reader scrolls, a refresh leaves the strip where they put it
+      var pick = document.getElementById("scores-league");
+      var league = "all";
+      if (pick) {
+        try { league = localStorage.getItem("scores-league") || "all"; } catch (e) {}
+        pick.value = league;
+        if (pick.value !== league) { league = "all"; pick.value = "all"; }  // a league no longer shown
+        pick.addEventListener("change", function () {
+          league = pick.value;
+          try { localStorage.setItem("scores-league", league); } catch (e) {}
+          moved = false;
+          load(true);
+        });
+      }
       function load(first) {
-        fetch(bar.dataset.src, { credentials: "omit" })
+        fetch(bar.dataset.src + "?league=" + encodeURIComponent(league), { credentials: "omit" })
           .then(function (r) { return r.ok ? r.text() : Promise.reject(r.status); })
           .then(function (html) {
             var left = box.scrollLeft;
             box.innerHTML = html;
             var list = box.querySelector(".tk-list");
-            if (!list || !list.children.length) { bar.hidden = true; return; }
+            // With a picker the bar stays, so a league with nothing on can be switched away from.
+            if (!list || !list.children.length) {
+              if (!pick) { bar.hidden = true; return; }
+              box.innerHTML = '<p class="tk-none">Nothing on in the next week, and no results from the last one.</p>';
+              steps.forEach(function (b) { b.hidden = true; });
+              bar.hidden = false;
+              return;
+            }
             bar.hidden = false;
             steps.forEach(function (b) { b.hidden = false; });
             box.scrollLeft = first || !moved ? 0 : left;
             clearTimeout(timer);
             if (list.dataset.live === "1") timer = setTimeout(refresh, 60000);
           })
-          .catch(function () { if (first) bar.hidden = true; });
+          .catch(function () { if (first && !pick) bar.hidden = true; });
       }
       function refresh() {
         if (document.hidden) { timer = setTimeout(refresh, 60000); return; }
