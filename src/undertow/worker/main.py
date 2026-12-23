@@ -196,6 +196,9 @@ def main() -> None:
         else:
             return
         log.info("scheduler lock acquired for %s", ", ".join(groups))
+        if CORE in groups:
+            fine, facebook = social_job.status(get_settings())
+            log.log(logging.INFO if fine else logging.WARNING, "facebook posting: %s", facebook)
         # The PWHL's jobs connect to its feed themselves; without a key they run without it.
         scheduler = build_scheduler(feed=pwhl.NO_FEED, groups=groups)
         scheduler.start()
