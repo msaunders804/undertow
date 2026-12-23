@@ -79,7 +79,7 @@ def test_the_registry_reads_the_settings_and_ignores_names_it_does_not_know():
 def test_a_worker_runs_only_the_job_groups_it_is_given():
     core = {job.id for job in build_scheduler(groups=[CORE]).get_jobs()}
     pwhl = {job.id for job in build_scheduler(feed=object(), groups=["pwhl"]).get_jobs()}
-    assert {"heartbeat", "draft_clock", "lineup_lock", "matchup_status"} <= core
+    assert {"heartbeat", "draft_watch", "lineup_lock", "matchup_status"} <= core
     assert {"daily_sync", "poll_live", "store_predictions", "fill_ice_events"} <= pwhl
     assert not core & pwhl
     both = {job.id for job in build_scheduler(feed=object()).get_jobs()}

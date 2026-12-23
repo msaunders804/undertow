@@ -66,6 +66,40 @@ def draft_clock_tick() -> None:
         log.exception("draft clock tick failed")
 
 
+DRAFT_CLOCK = "draft_clock"
+
+
+def set_draft_clock(scheduler: BackgroundScheduler, live: bool) -> None:
+    """Run the one-second draft clock only while a draft is live: drafts happen once a season,
+    and a job every second the rest of the year is wasted work and buries the log."""
+    running = scheduler.get_job(DRAFT_CLOCK) is not None
+    if live and not running:
+        scheduler.add_job(
+            draft_clock_tick,
+            "interval",
+            seconds=1,
+            id=DRAFT_CLOCK,
+            max_instances=1,
+            coalesce=True,
+        )
+        log.info("draft clock on: a draft is live")
+    elif running and not live:
+        scheduler.remove_job(DRAFT_CLOCK)
+        log.info("draft clock off: no draft is live")
+
+
+def draft_watch_tick(scheduler: BackgroundScheduler) -> None:
+    """Every 10 seconds: switch the draft clock on or off. A draft that is started or resumed
+    gets its clock within 10 seconds (the shortest pick timer is 10). Never raises."""
+    try:
+        with session_factory()() as session:
+            live = draft_room.any_live_draft(session)
+    except Exception:
+        log.exception("draft watch failed")
+        return
+    set_draft_clock(scheduler, live)
+
+
 def lineup_lock_tick() -> None:
     """Freeze lineups for games that have started. Runs every 30 seconds, so it only logs when it
     actually did something (or failed), and never raises."""
@@ -123,14 +157,17 @@ def build_scheduler(feed=None, groups: list[str] | None = None) -> BackgroundSch
 def add_core_jobs(scheduler: BackgroundScheduler, settings) -> None:
     """Jobs that belong to the site, not to one league: fantasy clocks and social posts."""
     scheduler.add_job(heartbeat, "interval", minutes=5, id="heartbeat")
-    # The draft clock does not need the HockeyTech feed, so it runs even when ingestion is off.
+    # The draft clock does not need the HockeyTech feed, so it runs even when ingestion is off,
+    # but only while a draft is live: this watch switches it on and off.
     scheduler.add_job(
-        draft_clock_tick,
+        draft_watch_tick,
         "interval",
-        seconds=1,
-        id="draft_clock",
+        seconds=10,
+        args=[scheduler],
+        id="draft_watch",
         max_instances=1,
         coalesce=True,
+        next_run_time=datetime.now(UTC),
     )
     scheduler.add_job(
         lineup_lock_tick,

@@ -331,6 +331,11 @@ def make_pick(
 # ---- the clock and autopick ----
 
 
+def any_live_draft(session: Session) -> bool:
+    """Whether some draft is running, so the worker needs its one-second clock."""
+    return session.scalar(select(Draft.id).where(Draft.status == "live").limit(1)) is not None
+
+
 def due_draft_ids(session: Session, now: datetime) -> list[int]:
     """Live drafts whose clock has run out. The worker calls `autopick` for each."""
     return list(

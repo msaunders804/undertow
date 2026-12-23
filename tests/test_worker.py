@@ -2,7 +2,7 @@ import pytest
 from sqlalchemy import create_engine
 
 from undertow.config import get_settings
-from undertow.worker.main import build_scheduler, try_acquire_scheduler_lock
+from undertow.worker.main import build_scheduler, set_draft_clock, try_acquire_scheduler_lock
 
 
 @pytest.fixture(autouse=True)
@@ -21,10 +21,10 @@ def test_highlights_job_runs_only_with_a_youtube_key(monkeypatch):
     assert "highlights" in {j.id for j in build_scheduler().get_jobs()}
 
 
-def test_scheduler_has_heartbeat_and_the_draft_clock_even_without_a_feed():
+def test_scheduler_has_heartbeat_and_the_draft_watch_even_without_a_feed():
     assert {j.id for j in build_scheduler().get_jobs()} == {
         "heartbeat",
-        "draft_clock",
+        "draft_watch",
         "lineup_lock",
         "calendar_sync",
         "matchup_status",
@@ -32,6 +32,17 @@ def test_scheduler_has_heartbeat_and_the_draft_clock_even_without_a_feed():
         "store_season_odds",
         "fill_ice_events",
     }
+
+
+def test_the_draft_clock_runs_only_while_a_draft_is_live():
+    scheduler = build_scheduler()
+    assert scheduler.get_job("draft_clock") is None
+    set_draft_clock(scheduler, live=True)
+    set_draft_clock(scheduler, live=True)  # already on: still one job
+    assert [j.id for j in scheduler.get_jobs()].count("draft_clock") == 1
+    set_draft_clock(scheduler, live=False)
+    assert scheduler.get_job("draft_clock") is None
+    set_draft_clock(scheduler, live=False)  # already off: nothing to remove
 
 
 @pytest.mark.db
@@ -48,7 +59,7 @@ def test_ingestion_jobs_registered_only_when_a_feed_is_given():
     assert "play_by_play_catch_up" in ids
     assert {j.id for j in build_scheduler().get_jobs()} == {
         "heartbeat",
-        "draft_clock",
+        "draft_watch",
         "lineup_lock",
         "calendar_sync",
         "matchup_status",
