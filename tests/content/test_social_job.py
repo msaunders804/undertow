@@ -186,6 +186,47 @@ def test_a_failure_is_retried_three_times_then_left_alone(factory, monkeypatch):
 
 
 @pytest.mark.db
+def test_any_refusal_is_emailed_once_a_day_with_what_facebook_said(factory, monkeypatch):
+    queue_of(monkeypatch, RECORD)
+    mails: list[str] = []
+    mailer = lambda subject, body: mails.append(body) or True  # noqa: E731
+    refused = FakePage(FacebookError("(#100) url should represent a valid URL", 100))
+    for minutes in (0, 10, 20):
+        social_job.run(factory, settings("live"), NOW + timedelta(minutes=minutes), refused, mailer)
+    assert len(mails) == 1 and "100: (#100) url should represent a valid URL" in mails[0]
+    assert "tried 3 times" in mails[0] and "s3cret-token" not in mails[0]
+
+
+def test_hand_typed_settings_are_tidied_and_the_status_line_says_what_is_wrong():
+    typed = Settings(
+        secret_key="test-secret",
+        facebook_mode=' "Live"\n',
+        facebook_page_id=" 123 ",
+        facebook_page_token="'s3cret-token'\n",
+        base_url=BASE,
+    )
+    assert (typed.facebook_mode, typed.facebook_page_id) == ("live", "123")
+    assert typed.facebook_page_token == "s3cret-token"
+    fine, line = social_job.status(typed)
+    assert fine and line == f"live: posting to Page 123, pictures from {BASE}"
+    assert "s3cret-token" not in line
+
+    assert social_job.status(settings("off")) == (
+        True,
+        "off (FACEBOOK_MODE is off or not set on this service)",
+    )
+    wrong = Settings(secret_key="test-secret", facebook_mode="s3cret-token", base_url=BASE)
+    fine, line = social_job.status(wrong)
+    assert not fine and "other than off, preview or live" in line and "s3cret" not in line
+    bare = Settings(secret_key="test-secret", facebook_mode="live")
+    fine, line = social_job.status(bare)
+    assert not fine and "FACEBOOK_PAGE_ID and FACEBOOK_PAGE_TOKEN not set" in line
+    assert "BASE_URL is http://localhost:8000" in line
+    fine, line = social_job.status(settings("preview"))
+    assert not fine and line.startswith("preview:") and "previews are only logged" in line
+
+
+@pytest.mark.db
 def test_a_dead_token_alerts_once_a_day_and_the_post_goes_out_once_fixed(factory, monkeypatch):
     queue_of(monkeypatch, RECORD)
     mails: list[str] = []

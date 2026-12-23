@@ -48,6 +48,49 @@ OWNER_ALERT_KEY = "owner-alert"
 OWNER_ALERT_EVERY = timedelta(hours=24)
 
 Mailer = Callable[[str, str], bool]  # (subject, text) -> sent
+MODES = ("off", "preview", "live")
+
+
+def status(settings: Settings) -> tuple[bool, str]:
+    """(nothing is wrong, one line on what this worker will do about Facebook). Logged when the
+    worker starts, so "why is nothing being posted" can be answered from its log. It names which
+    settings are missing and never shows a value that is secret."""
+    mode = settings.facebook_mode
+    if mode not in MODES:
+        # The value is not shown: a secret pasted into the wrong box must not reach the log.
+        return False, (
+            "FACEBOOK_MODE is set to something other than off, preview or live "
+            f"({len(mode)} characters): nothing will be posted"
+        )
+    if mode == "off":
+        return True, "off (FACEBOOK_MODE is off or not set on this service)"
+    problems = []
+    base = settings.base_url.rstrip("/")
+    if not base.startswith("https://") or "localhost" in base:
+        problems.append(
+            f"BASE_URL is {base}, and Facebook can only fetch pictures from the public site"
+        )
+    if mode == "preview":
+        if not settings.email_api_key or not settings.alert_email:
+            problems.append("ALERT_EMAIL or the email key is not set, so previews are only logged")
+        text = "preview: each post is emailed, nothing reaches Facebook (live does that)"
+    else:
+        missing = [
+            name
+            for name, value in (
+                ("FACEBOOK_PAGE_ID", settings.facebook_page_id),
+                ("FACEBOOK_PAGE_TOKEN", settings.facebook_page_token),
+            )
+            if not value
+        ]
+        if missing:
+            problems.append(f"{' and '.join(missing)} not set on this service, so nothing posts")
+        elif not settings.facebook_page_id.isdigit():
+            problems.append("FACEBOOK_PAGE_ID should be the Page's number")
+        text = (
+            f"live: posting to Page {settings.facebook_page_id or '(none)'}, pictures from {base}"
+        )
+    return not problems, "; ".join([text, *problems])
 
 
 def channel(mode: str) -> str:
@@ -106,8 +149,22 @@ def _preview_text(post: share.Post, image_url: str, base: str) -> str:
     )
 
 
-def _alert_owner(session: Session, mailer: Mailer, now: datetime, problem: str) -> None:
-    """Tell the owner the token or its permissions need fixing, at most once a day."""
+TOKEN_HELP = (
+    "This usually means the Page access token has expired or lost a permission. Make a new "
+    "one, set FACEBOOK_PAGE_TOKEN on the worker service in Railway, and posting resumes on "
+    "its own."
+)
+OTHER_HELP = (
+    "Facebook refused this post for a reason a new token may not fix. The post is tried "
+    f"{MAX_ATTEMPTS} times and then left alone; later posts are still tried."
+)
+
+
+def _alert_owner(
+    session: Session, mailer: Mailer, now: datetime, problem: str, token: bool = True
+) -> None:
+    """Tell the owner a post was refused, at most once a day. `token`: the token or its
+    permissions need fixing (nothing will post until then)."""
     row = session.scalar(
         select(SocialPost).where(
             SocialPost.channel == "facebook", SocialPost.key == OWNER_ALERT_KEY
@@ -119,9 +176,8 @@ def _alert_owner(session: Session, mailer: Mailer, now: datetime, problem: str) 
         "Facebook posting has stopped",
         "The worker could not post to the Facebook Page:\n\n"
         f"{problem}\n\n"
-        "This usually means the Page access token has expired or lost a permission. Make a new "
-        "one, set FACEBOOK_PAGE_TOKEN on the worker service in Railway, and posting resumes on "
-        "its own. Posts that were missed can still be made by hand from /share.",
+        f"{TOKEN_HELP if token else OTHER_HELP} "
+        "Posts that were missed can still be made by hand from /share.",
     )
     if row is None:
         row = SocialPost(channel="facebook", key=OWNER_ALERT_KEY, kind="alert", status="alert")
@@ -196,6 +252,7 @@ def run(
         if page is None:
             if not settings.facebook_page_id or not settings.facebook_page_token:
                 session.rollback()
+                log.warning("facebook: %s is due but %s", post.key, status(settings)[1])
                 return "live: FACEBOOK_PAGE_ID or FACEBOOK_PAGE_TOKEN is not set"
             page = FacebookPage(settings.facebook_page_id, settings.facebook_page_token)
         try:
@@ -204,7 +261,7 @@ def run(
             row.status, row.error = "failed", f"{exc.code}: {exc}"[:1000]
             if exc.needs_owner:
                 row.attempts -= 1  # not this post's fault: try it again once the token is fixed
-                _alert_owner(session, mailer, now, str(exc))
+            _alert_owner(session, mailer, now, row.error, token=exc.needs_owner)
             session.commit()
             log.error("facebook: could not post %s: %s", post.key, row.error)
             return f"live: failed {post.key} ({row.error[:120]})"

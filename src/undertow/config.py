@@ -1,6 +1,6 @@
 from functools import lru_cache
 
-from pydantic import Field
+from pydantic import Field, field_validator
 from pydantic_settings import BaseSettings, SettingsConfigDict
 
 
@@ -81,6 +81,20 @@ class Settings(BaseSettings):
 
     # Set by Railway on each deploy; recorded with every model run.
     railway_git_commit_sha: str = ""
+
+    @field_validator("facebook_mode", "facebook_page_id", "facebook_page_token", mode="before")
+    @classmethod
+    def _tidy_typed_value(cls, value: object) -> object:
+        """These are typed or pasted by hand into Railway: a stray space, a newline or a pair of
+        quotes around the value must not switch posting off or spoil the token."""
+        if not isinstance(value, str):
+            return value
+        return value.strip().strip("\"'").strip()
+
+    @field_validator("facebook_mode")
+    @classmethod
+    def _mode_in_lower_case(cls, value: str) -> str:
+        return value.lower()  # "Live" means live
 
     @property
     def season_ids(self) -> list[int]:

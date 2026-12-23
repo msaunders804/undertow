@@ -846,3 +846,10 @@ The PWHL's highlights are spread over thirteen YouTube channels and some games n
   the players were teammates there. The same school in different years is no longer shown.
   College lines are grouped by school and years, so everyone in a line overlapped.
 
+## 2026-12-23: The worker says what it is doing about Facebook
+
+- **What:** when the worker starts it logs one line, `facebook posting: ...`, saying whether posting is off, in preview or live, and naming any setting that is missing or wrong (`FACEBOOK_PAGE_ID`, `FACEBOOK_PAGE_TOKEN`, `BASE_URL`, the email settings for previews). It never shows the token, and it does not echo an unrecognised `FACEBOOK_MODE`, in case a secret was pasted into the wrong box.
+- **Why:** Megan set the variables in Railway and no posts went out. Nothing in the worker's log said why: a run that posts nothing wrote only to `job_run`, and posting being off wrote nothing at all. The settings and the log are in Railway, which only she can see.
+- **Hand-typed values are tidied:** spaces, a newline or quotes around `FACEBOOK_MODE`, the Page id and the token are dropped, and the mode is read in lower case, so `Live` or `"live"` no longer silently means off.
+- **Every refusal is emailed, at most once a day.** Before, only a dead token or a missing permission was; any other refusal (a picture address Facebook cannot fetch, an app restriction) was retried three times and dropped in silence. The email carries Facebook's own message.
+
