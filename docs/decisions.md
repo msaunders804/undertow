@@ -846,3 +846,7 @@ The PWHL's highlights are spread over thirteen YouTube channels and some games n
   the players were teammates there. The same school in different years is no longer shown.
   College lines are grouped by school and years, so everyone in a line overlapped.
 
+
+## 2026-12-23: The draft clock runs only while a draft is live
+
+The worker used to run the draft clock (autopick when a pick timer runs out) every second, all year. Drafts happen once a season, so the rest of the year it was wasted work, and its two log lines a second buried everything else in the worker log. A `draft_watch` job now checks every 10 seconds whether any draft is live and switches the one-second clock on or off. A draft that is started or resumed gets its clock within 10 seconds; the shortest pick timer is 10 seconds, so at worst an expired pick is made a few seconds late, never skipped.

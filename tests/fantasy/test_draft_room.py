@@ -361,9 +361,11 @@ def test_drafting_a_player_removes_them_from_every_queue(db):
 
 def test_pause_stops_the_clock_and_resume_restores_the_time_left(db):
     league, users, draft = started(db)
+    assert draft_room.any_live_draft(db)  # the worker's draft clock is on
     draft_room.pause(db, users[0], draft.id, now=T0 + timedelta(seconds=30))
     db.refresh(draft)
     assert draft.status == "paused" and draft.deadline is None and draft.paused_remaining == 60
+    assert not draft_room.any_live_draft(db)  # and off while paused
     assert draft_room.due_draft_ids(db, T0 + timedelta(days=1)) == []
     with pytest.raises(draft_room.DraftError, match="paused"):
         pick_for_clock(db, users, draft)
@@ -373,6 +375,7 @@ def test_pause_stops_the_clock_and_resume_restores_the_time_left(db):
     draft_room.resume(db, users[0], draft.id, now=later)
     db.refresh(draft)
     assert draft.status == "live" and draft.deadline == later + timedelta(seconds=60)
+    assert draft_room.any_live_draft(db)
     with pytest.raises(draft_room.DraftError, match="not paused"):
         draft_room.resume(db, users[0], draft.id, now=later)
 
