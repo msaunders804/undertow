@@ -76,8 +76,13 @@ class Settings(BaseSettings):
     # YouTube Data API key for the highlights job (content/highlights_job.py). Empty: no job.
     youtube_api_key: str = ""
     facebook_page_id: str = ""
-    # A Page access token with pages_manage_posts. A secret: set it only in the environment.
+    # A Page access token with pages_manage_posts (and, for Instagram, instagram_basic and
+    # instagram_content_publish). A secret: set it only in the environment.
     facebook_page_token: str = ""
+    # Posting to the Instagram account linked to the Page, the same way as FACEBOOK_MODE.
+    instagram_mode: str = "off"
+    # The Instagram account's id (not the Page's): the Page's `instagram_business_account`.
+    instagram_user_id: str = ""
 
     # Set by Railway on each deploy; recorded with every model run.
     railway_git_commit_sha: str = ""

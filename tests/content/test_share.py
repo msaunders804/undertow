@@ -109,6 +109,7 @@ def test_the_queue_page_and_the_pictures(loaded):
     assert client.get("/share/og/game/999999.png").status_code == 404
     assert client.get("/share/night/not-a-day.png").status_code == 404
     assert client.get("/share/record/210.png").status_code == 404  # no record fell that night
+    assert client.get("/share/record/210.gif").status_code == 404  # PNG or JPEG only
     game = client.get("/pwhl/games/210").text
     assert 'property="og:image" content="http://localhost:8000/share/og/game/210.png"' in game
     assert (
@@ -149,3 +150,30 @@ def test_a_missing_picture_is_not_remembered_and_a_full_cache_drops_only_the_old
     assert set(web_share._images) == {"b", "c", "d"}
     assert web_share._cached("b", lambda: b"redrawn") == b"b"  # still cached
     web_share.clear_cache()
+
+
+def test_instagram_gets_link_in_bio_instead_of_links_it_cannot_tap():
+    caption = (
+        "PWHL scores, Tuesday, December 22:\n\nToronto 4, New York 2\n\n"
+        "Every game in review: https://undertowsports.com/pwhl/games\n\n#PWHL #WomensHockey"
+    )
+    out = share.instagram_caption(caption)
+    assert "Every game in review: link in bio" in out
+    assert "https://" not in out and out.endswith("#PWHL #WomensHockey")
+    assert out.startswith("PWHL scores, Tuesday, December 22:")
+
+
+def test_every_post_picture_has_a_jpeg_twin_for_instagram():
+    night = "/share/night/2026-12-22"
+    assert share.jpeg_path(f"{night}.png?g=1-2") == f"{night}.jpg?g=1-2"
+    assert share.jpeg_path("/share/playoff-race.png") == "/share/playoff-race.jpg"
+    assert share.jpeg_path("/share/record/371.png") == "/share/record/371.jpg"
+
+
+def test_a_picture_converts_to_a_jpeg_of_the_same_size():
+    from undertow.web import share as web_share
+
+    png = io.BytesIO()
+    Image.new("RGBA", share_image.POST, (10, 20, 40, 255)).save(png, "PNG")
+    jpeg = Image.open(io.BytesIO(web_share.to_jpeg(png.getvalue())))
+    assert jpeg.format == "JPEG" and jpeg.size == share_image.POST == (1080, 1350)

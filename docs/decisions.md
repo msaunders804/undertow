@@ -850,3 +850,12 @@ The PWHL's highlights are spread over thirteen YouTube channels and some games n
 ## 2026-12-23: The draft clock runs only while a draft is live
 
 The worker used to run the draft clock (autopick when a pick timer runs out) every second, all year. Drafts happen once a season, so the rest of the year it was wasted work, and its two log lines a second buried everything else in the worker log. A `draft_watch` job now checks every 10 seconds whether any draft is live and switches the one-second clock on or off. A draft that is started or resumed gets its clock within 10 seconds; the shortest pick timer is 10 seconds, so at worst an expired pick is made a few seconds late, never skipped.
+
+## 2026-12-23: Posting to Instagram as well as Facebook
+
+The posting job now posts the same queue to the Instagram account linked to the Facebook Page.
+- **One job, one record per network.** Each network has its own mode (`FACEBOOK_MODE`, `INSTAGRAM_MODE`: off, preview or live) and its own rows in `social_post` (`instagram`, `instagram-preview`). A post that fails on one network never holds up the other, and nothing goes out twice on either. Each run sends at most one post per network.
+- **Same token.** Instagram's content publishing goes through the same Graph API with the Page access token, once that token carries `instagram_basic` and `instagram_content_publish`, so there is no second secret. `INSTAGRAM_USER_ID` is the Page's `instagram_business_account`, not the Page id. `facebook.py` stays the only code that talks to Meta.
+- **JPEG pictures.** Instagram takes no PNG, so every post picture is also served as `.jpg` (the same drawing, converted once and cached). The pictures are already 1080×1350, Instagram's 4:5 portrait size.
+- **"Link in bio".** Links in Instagram captions cannot be tapped, so each link in the caption becomes "link in bio". The profile's bio should link to the site.
+- **Publishing takes two steps.** Create a container from the picture's address, wait until Instagram reports it ready (checked every 3 seconds, up to 10 times), then publish it. A container Instagram cannot prepare counts as a failed attempt like any other; a token or permission error emails the owner, at most once a day, as for Facebook.
