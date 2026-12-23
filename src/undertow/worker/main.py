@@ -197,9 +197,13 @@ def add_core_jobs(scheduler: BackgroundScheduler, settings) -> None:
         coalesce=True,
         next_run_time=datetime.now(UTC),
     )
-    if settings.facebook_mode in ("preview", "live"):
-        # Posts to the Facebook Page (or, in preview mode, emails what it would have posted).
-        # At most one post per run; it reads only our own tables.
+    if "preview" in (settings.facebook_mode, settings.instagram_mode) or "live" in (
+        settings.facebook_mode,
+        settings.instagram_mode,
+    ):
+        # Posts to the Facebook Page and Instagram (or, in preview mode, emails what it would
+        # have posted).
+        # At most one post per network per run; it reads only our own tables.
         social_sf = session_factory()
         scheduler.add_job(
             jobs.run_job,

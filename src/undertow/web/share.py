@@ -2,7 +2,8 @@
 
 `/share` lists what is worth posting right now, each with its picture and a caption to copy.
 It is public but unlinked and marked noindex: it holds nothing that is not already on the site.
-The `.png` routes draw the pictures; pages also name them as their link-preview image.
+The `.png` routes draw the pictures; pages also name them as their link-preview image. The post
+pictures are also served as `.jpg`, the same picture, because Instagram takes no PNG.
 
 Team logos are fetched from the league's asset host the first time a picture needs them and
 kept in memory. A logo that cannot be fetched is drawn as the team code, and tests never fetch.
@@ -114,6 +115,34 @@ def _png(data: bytes | None) -> Response:
     return Response(data, media_type="image/png", headers={"Cache-Control": IMAGE_CACHE})
 
 
+FORMATS = {"png": "image/png", "jpg": "image/jpeg"}
+
+
+def _check_format(ext: str) -> None:
+    if ext not in FORMATS:
+        raise HTTPException(status_code=404)
+
+
+def to_jpeg(png: bytes) -> bytes:
+    out = io.BytesIO()
+    Image.open(io.BytesIO(png)).convert("RGB").save(out, "JPEG", quality=92, optimize=True)
+    return out.getvalue()
+
+
+def _drawn(key: str, draw, ext: str) -> bytes | None:
+    """The picture as PNG, or converted once to JPEG; each kept like any other picture."""
+    png = _cached(key, draw)
+    if png is None or ext == "png":
+        return png
+    return _cached(f"{key}.jpg", lambda: to_jpeg(png))
+
+
+def _picture(data: bytes | None, ext: str) -> Response:
+    if data is None:
+        raise HTTPException(status_code=404)
+    return Response(data, media_type=FORMATS[ext], headers={"Cache-Control": IMAGE_CACHE})
+
+
 def _season_id() -> int | None:
     ids = get_settings().season_ids
     return ids[0] if ids else None
@@ -125,8 +154,9 @@ def _predictions_on() -> bool:
     return bool(templates.env.globals.get("predictions_enabled"))
 
 
-@router.get("/share/night/{day}.png")
-async def night_png(day: str, session: Session = Depends(get_session)) -> Response:
+@router.get("/share/night/{day}.{ext}")
+async def night_png(day: str, ext: str, session: Session = Depends(get_session)) -> Response:
+    _check_format(ext)
     try:
         wanted = date.fromisoformat(day)
     except ValueError as exc:
@@ -141,15 +171,16 @@ async def night_png(day: str, session: Session = Depends(get_session)) -> Respon
         label = f"{wanted:%A, %B} {wanted.day}"
         # Keyed by the parsed day and the games in it: a night that gains a game is redrawn.
         key = f"night-{wanted.isoformat()}-{'-'.join(str(r.game_id) for r in games)}"
-        return _cached(
-            key, lambda: share_image.night_image(label, lines, load_logos(session, codes))
+        return _drawn(
+            key, lambda: share_image.night_image(label, lines, load_logos(session, codes)), ext
         )
 
-    return _png(await run_in_threadpool(build))
+    return _picture(await run_in_threadpool(build), ext)
 
 
-@router.get("/share/playoff-race.png")
-async def race_png(session: Session = Depends(get_session)) -> Response:
+@router.get("/share/playoff-race.{ext}")
+async def race_png(ext: str, session: Session = Depends(get_session)) -> Response:
+    _check_format(ext)
     if not _predictions_on():
         raise HTTPException(status_code=404)
 
@@ -163,11 +194,13 @@ async def race_png(session: Session = Depends(get_session)) -> Response:
         logos = load_logos(session, {r.code for r in race.rows})
         return share_image.race_image(stamp, share.race_lines(race), read.PLAYOFF_SPOTS, logos)
 
-    return _png(await run_in_threadpool(lambda: _cached("race", build)))
+    return _picture(await run_in_threadpool(lambda: _drawn("race", build, ext)), ext)
 
 
-@router.get("/share/record/{game_id}.png")
-async def record_png(game_id: int, session: Session = Depends(get_session)) -> Response:
+@router.get("/share/record/{game_id}.{ext}")
+async def record_png(game_id: int, ext: str, session: Session = Depends(get_session)) -> Response:
+    _check_format(ext)
+
     def build() -> bytes | None:
         # Any game that broke a record, however long ago, so an old post's picture still loads.
         events = [e for e in records.load(session).for_game(game_id) if e.broke]
@@ -186,7 +219,7 @@ async def record_png(game_id: int, session: Session = Depends(get_session)) -> R
             load_logos(session, {m.team_code}),
         )
 
-    return _png(await run_in_threadpool(lambda: _cached(f"record-{game_id}", build)))
+    return _picture(await run_in_threadpool(lambda: _drawn(f"record-{game_id}", build, ext)), ext)
 
 
 @router.get("/share/og/game/{game_id}.png")

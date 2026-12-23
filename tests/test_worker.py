@@ -69,6 +69,16 @@ def test_ingestion_jobs_registered_only_when_a_feed_is_given():
     }
 
 
+def test_the_posting_job_runs_for_instagram_alone_too(monkeypatch):
+    monkeypatch.setenv("INSTAGRAM_MODE", "live")
+    get_settings.cache_clear()
+    try:
+        assert "post_social" in {j.id for j in build_scheduler().get_jobs()}
+    finally:
+        monkeypatch.delenv("INSTAGRAM_MODE")
+        get_settings.cache_clear()
+
+
 def test_the_facebook_job_runs_only_when_switched_on(monkeypatch):
     assert "post_social" not in {j.id for j in build_scheduler().get_jobs()}
     monkeypatch.setenv("FACEBOOK_MODE", "preview")

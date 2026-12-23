@@ -1,4 +1,5 @@
-"""The Facebook posting job: what goes out, when, once, and never with the token in a log."""
+"""The posting job (Facebook and Instagram): what goes out, when, once, and never with the token
+in a log."""
 
 from datetime import UTC, datetime, timedelta
 
@@ -9,7 +10,7 @@ from sqlalchemy.orm import sessionmaker
 
 from undertow.config import Settings
 from undertow.content import share, social_job
-from undertow.content.facebook import FacebookError, FacebookPage
+from undertow.content.facebook import FacebookError, FacebookPage, InstagramAccount
 from undertow.data.models import SocialPost
 
 BASE = "https://example.test"
@@ -110,6 +111,53 @@ def test_a_refusal_carries_its_code_and_never_the_token():
     with pytest.raises(FacebookError) as caught:
         page.post_photo(f"{BASE}/a.png", "Hello")
     assert "s3cret-token" not in str(caught.value) and not caught.value.needs_owner
+
+
+def test_instagram_makes_a_container_waits_for_it_then_publishes():
+    seen: list[httpx.Request] = []
+    answers = iter(
+        [
+            {"id": "c1"},
+            {"status_code": "IN_PROGRESS"},
+            {"status_code": "FINISHED"},
+            {"id": "m1"},
+        ]
+    )
+
+    def handler(request: httpx.Request) -> httpx.Response:
+        seen.append(request)
+        return httpx.Response(200, json=next(answers))
+
+    naps: list[float] = []
+    account = InstagramAccount(
+        "1789", "s3cret-token", httpx.Client(transport=httpx.MockTransport(handler)), naps.append
+    )
+    assert account.post_photo(f"{BASE}/a.jpg", "Hello") == "m1"
+    assert [(r.method, r.url.path) for r in seen] == [
+        ("POST", "/v27.0/1789/media"),
+        ("GET", "/v27.0/c1"),
+        ("GET", "/v27.0/c1"),
+        ("POST", "/v27.0/1789/media_publish"),
+    ]
+    assert all("s3cret-token" not in str(r.url) for r in seen)
+    assert "image_url=https%3A%2F%2Fexample.test%2Fa.jpg" in seen[0].content.decode()
+    assert "creation_id=c1" in seen[3].content.decode()
+    assert naps == [3.0]
+
+
+def test_instagram_gives_up_on_a_picture_it_cannot_prepare_and_flags_a_bad_token():
+    answers = iter([{"id": "c1"}, {"status_code": "ERROR"}])
+    client = httpx.Client(
+        transport=httpx.MockTransport(lambda r: httpx.Response(200, json=next(answers)))
+    )
+    with pytest.raises(FacebookError, match="ERROR") as caught:
+        InstagramAccount("1789", "t", client, lambda s: None).post_photo(f"{BASE}/a.jpg", "Hi")
+    assert not caught.value.needs_owner
+    error = {"error": {"message": "Missing permission", "code": 10}}
+    account = InstagramAccount("1789", "s3cret-token", client_answering(400, error, []))
+    with pytest.raises(FacebookError) as caught:
+        account.post_photo(f"{BASE}/a.jpg", "Hi")
+    assert caught.value.needs_owner and "s3cret-token" not in str(caught.value)
 
 
 # ---- the job (database) --------------------------------------------------------------------
@@ -214,3 +262,61 @@ def test_held_stale_and_unconfigured_posts_do_not_go_out(factory, monkeypatch):
     assert "not set" in social_job.run(factory, bare, NOW, None, lambda s, t: True)
     assert social_job.run(factory, settings("off"), NOW, page, lambda s, t: True) == "off"
     assert page.sent == [] and rows(factory) == {}
+
+
+def both(facebook: str, instagram: str) -> Settings:
+    return settings(facebook, instagram_mode=instagram, instagram_user_id="1789")
+
+
+@pytest.mark.db
+def test_instagram_gets_the_jpeg_and_link_in_bio_and_keeps_its_own_record(factory, monkeypatch):
+    linked = share.Post(
+        "record",
+        "record-371",
+        "Title",
+        NOW - timedelta(hours=1),
+        f"New record.\n\nThe game in review: {BASE}/pwhl/games/371",
+        f"{BASE}/x",
+        "/share/record/371.png",
+    )
+    queue_of(monkeypatch, linked)
+    page, insta = FakePage(), FakePage()
+    run = lambda: social_job.run(  # noqa: E731
+        factory, both("live", "live"), NOW, page, lambda s, t: True, insta
+    )
+    assert run() == "live: posted record-371; instagram live: posted record-371"
+    assert run() == "live: nothing new; instagram live: nothing new"
+    assert page.sent == [(f"{BASE}/share/record/371.png", linked.caption)]
+    assert insta.sent == [
+        (f"{BASE}/share/record/371.jpg", "New record.\n\nThe game in review: link in bio")
+    ]
+    saved = rows(factory)
+    assert {k for k in saved} == {("facebook", "record-371"), ("instagram", "record-371")}
+
+
+@pytest.mark.db
+def test_one_network_failing_does_not_hold_up_the_other(factory, monkeypatch):
+    queue_of(monkeypatch, RECORD)
+    mails: list[tuple[str, str]] = []
+    mailer = lambda subject, body: mails.append((subject, body)) or True  # noqa: E731
+    dead = FakePage(FacebookError("Missing permission", 10))
+    page = FakePage()
+    result = social_job.run(factory, both("live", "live"), NOW, page, mailer, dead)
+    assert result.startswith("live: posted record-371; instagram live: failed record-371")
+    assert page.sent and [s for s, _ in mails] == ["Instagram posting has stopped"]
+    assert "instagram_content_publish" in mails[0][1] and "s3cret-token" not in mails[0][1]
+
+
+@pytest.mark.db
+def test_instagram_on_its_own_previews_and_needs_its_account_id(factory, monkeypatch):
+    queue_of(monkeypatch, RECORD)
+    mails: list[tuple[str, str]] = []
+    mailer = lambda subject, body: mails.append((subject, body)) or True  # noqa: E731
+    only = both("off", "preview")
+    assert social_job.run(factory, only, NOW, None, mailer) == "instagram preview: record-371"
+    assert mails[0][0] == "Instagram post preview: Title record-371"
+    assert "/record-371.jpg" in mails[0][1] and "INSTAGRAM_MODE=live" in mails[0][1]
+    bare = settings("off", instagram_mode="live")
+    assert social_job.run(factory, bare, NOW, None, mailer) == (
+        "instagram live: INSTAGRAM_USER_ID is not set"
+    )

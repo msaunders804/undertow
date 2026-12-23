@@ -7,6 +7,7 @@ generated. `queue` lists what is worth posting right now. It keeps no memory of 
 posted: that belongs to whoever does the posting.
 """
 
+import re
 from dataclasses import dataclass
 from datetime import UTC, date, datetime, timedelta
 
@@ -30,6 +31,24 @@ class Post:
     caption: str
     link: str
     image: str  # site path of the picture
+
+
+LINK = re.compile(r"https?://\S+")
+
+
+def instagram_caption(caption: str) -> str:
+    """The caption for Instagram, where a link in a caption cannot be tapped: each one points to
+    the profile instead ("Every game in review: link in bio")."""
+    return LINK.sub("link in bio", caption)
+
+
+def jpeg_path(image: str) -> str:
+    """The JPEG version of a picture's path (Instagram takes no PNG). Every `/share/...png`
+    picture is also served as `.jpg`, query string and all."""
+    path, mark, query = image.partition("?")
+    if path.endswith(".png"):
+        path = path[: -len(".png")] + ".jpg"
+    return path + mark + query
 
 
 def _day(d: date) -> str:
