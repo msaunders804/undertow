@@ -23,5 +23,35 @@
   "370": [
     {"team": "VGS", "text": "Vegas' rookies won the first-ever expansion showdown."},
     {"team": "DET", "text": "Detroit's offense is already for real: four goals in game one."}
+  ],
+  "371": [
+    {"team": "TOR", "text": "Toronto went from the league's worst offense to one of, if not the, best."}
+  ],
+  "373": [
+    {"team": "NY", "text": "NY has the stamina to threaten huge comebacks."},
+    {"team": "DET", "text": "DET is kicking off the rust, and their fans are showing out like no other."}
+  ],
+  "374": [
+    {"team": "HAM", "text": "HAM is wildly inconsistent."},
+    {"team": "OTT", "text": "Once again OTT wins games because Philips is between the pipes."}
+  ],
+  "377": [
+    {"team": "SEA", "text": "Serdachny is running SEA's offense."}
+  ],
+  "378": [
+    {"team": "VGS", "text": "Nobody in the league is outshooting opponents like Vegas."},
+    {"team": "MIN", "text": "MIN's faceoffs and Maddie Rooney are the only things keeping them in games right now."}
+  ],
+  "379": [
+    {"team": "MTL", "text": "Avi Adam is MTL's best rookie."}
+  ],
+  "381": [
+    {"team": "VAN", "text": "VAN did everything they needed this offseason to become a real threat."}
+  ],
+  "382": [
+    {"team": "SJ", "text": "SJ is struggling to play cohesively."}
+  ],
+  "383": [
+    {"team": "BOS", "text": "BOS power play wins games."}
   ]
 }
