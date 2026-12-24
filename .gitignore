@@ -13,3 +13,5 @@ dist/
 analysis/**/.ipynb_checkpoints/
 analysis/**/output/
 analysis/**/data/
+# What We Learned video clips (scripts/download_clips.py)
+/clips/

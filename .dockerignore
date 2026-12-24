@@ -8,3 +8,5 @@ ci
 docs
 __pycache__
 .env
+clips
+.claude
