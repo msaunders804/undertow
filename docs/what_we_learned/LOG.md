@@ -178,3 +178,65 @@ Intro: https://www.youtube.com/watch?v=aR7VuMOW5Vg @ 18:44-18:46 → `clips/2026
 **Watch next time:**
 - East: BOS PP · TOR scoring without the 10-2 · HAM PP and goaltending · NY shot volume and Shanahan
 - West: VGS finishing vs shot volume · VAN shot share · MIN defense and Swiderski · SJ PP
+
+---
+
+## Week 3 (2026-12-17 → 2026-12-25)
+
+### East
+
+- **BOS** [bright spot] — Aerin Frankel stole Boston a win in Vancouver.
+  - Games: 1-1-0 · W 2-1 @ VAN · L 0-5 @ SEA
+  - Evidence: Frankel 36/37 (.973, career .935) in the 2-1 win at VAN while BOS had 11 shots to VAN's 37 and 6 minutes of pressure to 49. Newhook (P1 0:57) and Shirley (P1 10:10, GWG) scored in the first 11 minutes. Then 0-5 at SEA with Thiele in net (20/25) and PP 0/5. Watch items: PP 0/6 in the window after "BOS power play wins games", SF/GP 25.3 vs 27.2 last season, 1% playoff chances in our model.
+  - Clip: BOS @ VAN, P3, a late Frankel save (VAN had 16 shots in the 3rd), ending with Nurse's PP goal at 19:26.
+- **TOR** [confirmed] — Toronto's offense is still no fluke.
+  - Games: 1-1-0 · L 3-5 vs SJ · W 4-2 vs NY
+  - Evidence: Confirms "Toronto went from the league's worst offense to one of, if not the, best." 4.20 GF/GP to date vs 1.70 last season. 3 goals vs SJ with 30 shots (had the pressure 39 minutes to 16), then 4 vs NY. Spooner scored a PP goal (P1 10:56) and the shorthanded GWG (P3 9:00) vs NY. Watch items: 3.50 GA/GP in the window, PP 1/6, and 5 allowed to SJ.
+  - Clip: NY @ TOR, P3 9:00, Spooner's shorthanded game-winner.
+- **OTT** [new] — Ottawa gave up two goals in seven seconds and still won.
+  - Games: 1-1-0 · L 0-2 @ NY · W 4-3 (OT) vs DET
+  - Evidence: Up 3-1 after McQuigge (P3 8:54), OTT let Knight score at P3 19:49 and 19:56 to force OT, then Hughes won it on the PP at P4 3:20. 41 shots to DET's 27 and the pressure for 48 minutes to 10. Caveat: only 18 shots in the 0-2 loss at NY, so the offense is up and down. Bears on the "OTT lead protection" watch item. Philips .889 vs DET, .971 at NY.
+  - Clip: DET @ OTT, P4 3:20, Hughes' PP overtime winner.
+- **MTL** [bright spot] — Montreal's power play was perfect, and it still lost.
+  - Games: 0-1-0 · L 3-5 @ MIN
+  - Evidence: PP 3/3 (Nieminen P1 17:07, Maltais P2 8:07, Roque P2 12:51) but PK 2/4, and MIN's PP goals were Morin (P1 15:18) and Hymlárová (P2 4:56, GWG). Desbiens 24/29 (.828) vs career .938; 5 GA against a 1.37 GA/GP last season. Cross-conference game. Small sample, one game. Watch items: PK and Desbiens, GA/GP 2.00 to date vs 1.37 last season.
+  - Clip: MTL @ MIN, P2 12:51, Roque's PP goal to make it 4-3.
+- **NY** [bright spot] — New York controlled Ottawa and Chuli shut the door.
+  - Games: 1-1-0 · W 2-0 vs OTT · L 2-4 @ TOR
+  - Evidence: Chuli 18/18 (shutout, career .919) while NY outshot OTT 36-18 and had the pressure 33 minutes to 18. Křížová GWG (P1 5:33), Fillier EN. That answers the Week 2 watch item on shot volume. Caveat: only 22 shots vs TOR, where Chuli was 19/22 (.864), and PP 0/6 in the window. Chuli was in net for both games.
+  - Clip: OTT @ NY, P1 5:33, Křížová's game-winner.
+- **HAM** [bright spot] — Hamilton has its first win, and Osborne was the star.
+  - Games: 1-0-0 · W 3-2 (SO) vs SJ
+  - Evidence: Franchise's first win (1-2-1 to date, 3 pts). Osborne 24/26 (.923, career .909) and 1st star; Alina Müller 2 assists. HAM trailed 2-1 after Wheeler (P3 7:20) and tied it 35 seconds later (Simpson, P3 7:55), then won the shootout 2-of-4 to SJ's 0-of-4 (Biederman deciding). PP 1/2 and PK 2/2. Caveat: it took a shootout, and Chan (22/24, .917) kept SJ in it in a first PWHL start. Watch item: still only 1.75 GF/GP to date and 4.00 GA/GP.
+  - Clip: SJ @ HAM, shootout, Biederman's deciding goal.
+
+### West
+
+- **SEA** [confirmed] — Seattle's defense wasn't a fluke.
+  - Games: 2-0-0 · W 4-1 vs VGS · W 5-0 vs BOS
+  - Evidence: Confirms "Seattle's defense finally showed up." 1.20 GA/GP to date vs 3.07 last season, 0.50 in the window. Hannah Murphy 52/53 (.981; career .908) with a 25/25 shutout of BOS. PK 7/7. SA/GP 26.5, so it isn't just a low-shot team. Small sample: 5 games. 4-1-0 and 12 pts, 1st in the West.
+  - Clip: BOS @ SEA, a Hannah Murphy save in the 25/25 shutout (BOS had 9 shots in the 1st and 9 in the 3rd).
+- **MIN** [confirmed] — Sara Swiderski is living up to the Minnesota star hype.
+  - Games: 2-0-0 · W 2-0 vs VAN · W 5-3 vs MTL
+  - Evidence: Confirms "Sara Swiderski is Minnesota's next star." 1 G 2 A vs MTL (goal at P1 19:08, assists on Morin's PP goal and Hymlárová's PP GWG), 1st star. Caveat: she was not on the scoresheet in the 2-0 win over VAN, so it's 3 points in 2 games, and "no prior PWHL reg-season games in DB" for her goal. 2-0-0 in the window, 3.50 GF/GP vs 1.67 in Week 2; Rooney a 25/25 shutout vs VAN, then .880 vs MTL. Watch item: 23.8 SF/GP and 30.0 SA/GP to date.
+  - Clip: MTL @ MIN, P1 19:08, Swiderski's goal.
+- **DET** [new] — Hilary Knight is Detroit's offense right now.
+  - Games: 1-0-1 · W 2-1 vs VAN · L 3-4 (OT) @ OTT
+  - Evidence: Knight assisted Juodikis' PP GWG vs VAN (P3 17:22), then scored a hat trick at OTT (P2 19:17 PP, P3 19:49, P3 19:56), 4 of DET's 5 goals in the window. Brändli 28/29 (.966) in a first PWHL start, then 37/41 (.902). Caveat: DET lost that game in OT and SF/GP in the window is 22.0 vs 35.0 SA/GP. Reads as "Knight did most of it", not "DET fixed it."
+  - Clip: DET @ OTT, P3 19:56, Knight completes the hat trick to force OT.
+- **VAN** [reversed] — Vancouver outshot everyone and still lost three straight.
+  - Games: 0-3-0 · L 0-2 @ MIN · L 1-2 @ DET · L 1-2 vs BOS
+  - Evidence: Reverses "VAN did everything they needed this offseason to become a real threat." 0-3-0, 0.67 GF/GP, PP 1/8. But shots were 25-17 at MIN, 29-17 at DET, 37-11 vs BOS, 30.3 SF/GP vs 16.0 earlier, which answers the "shot share" watch item. Campbell .938, .882, then 9/11 vs BOS (Frankel 36/37 at the other end). 3 of 3 losses by 1-2 goals. Game 386's shot map failed a data check, so no shot locations are quoted.
+  - Clip: BOS @ VAN, P3 19:26, Nurse's PP goal, VAN's only goal on Frankel.
+- **SJ** [↑ improvement] — San Jose finally has a win, and Laila Edwards is driving it.
+  - Games: 1-0-1 · L 2-3 (SO) @ HAM · W 5-3 @ TOR
+  - Evidence: First win of the season after 0-3-1 (Week 2). 3.50 GF/GP in the window vs 1.00. Edwards 0 G 4 A (1 vs HAM, 3 vs TOR) and 2nd star at TOR; Sloane Matthews 3 assists vs TOR; Lily Shannon 2 G; 3 goals in the 2nd (P2 1:21, 18:45, 19:38). Partly walks back "SJ is struggling to play cohesively". Caveat: two games, and Shannon's last goal was an empty-netter (P3 19:43). Watch items: 3.50 GA/GP to date, PP 1/5.
+  - Clip: SJ @ TOR, P2 19:38, Wheeler's goal, Edwards' assist, 53 seconds after SJ's PP goal.
+- **VGS** [↓ decline] — Vegas got outshot for once, and Seattle made it count.
+  - Games: 0-1-0 · L 1-4 @ SEA
+  - Evidence: SEA outshot VGS 44-28 and had the pressure for 37 minutes to 16; 3 SEA goals in the 1st (Elliott P1 1:55, Carpenter P1 4:57 GWG, Tejralová P1 9:38). Maurer 40/44 (.909) in a first PWHL regular-season start. Caveat: one game; SF/GP to date is still 33.8, so the "nobody outshoots like Vegas" take mostly holds. Watch item: GF/GP 2.00 to date.
+  - Clip: VGS @ SEA, P1 1:55, Elliott's goal to open the scoring.
+
+**Watch next time:**
+- East: BOS PP and Frankel · OTT lead protection · MTL PK and Desbiens · HAM first-win momentum
+- West: VAN goals vs shot volume · SJ Edwards and PP · DET without a Knight hat trick · VGS shot volume
