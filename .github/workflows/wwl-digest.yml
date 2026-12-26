@@ -1,0 +1,73 @@
+name: What We Learned digest
+# Runs the weekly What We Learned digest where the database can be reached (Claude's cloud sessions
+# cannot open a Postgres connection) and publishes it as `digest.md` on the `wwl-digest` branch,
+# which the scheduled Claude task reads. The branch holds only the latest digest: one commit,
+# replaced each run. This repo is public, so the digest and this log are too.
+on:
+  schedule:
+    # Saturday 11:17 UTC (6:17 or 7:17 am Eastern), well ahead of the 9:03 am Eastern draft.
+    - cron: "17 11 * * 6"
+  workflow_dispatch:
+    inputs:
+      since:
+        description: "First day, YYYY-MM-DD (empty: the day after the last logged entry)"
+        required: false
+      until:
+        description: "Last day, YYYY-MM-DD (empty: yesterday, Eastern)"
+        required: false
+
+concurrency:
+  group: wwl-digest
+
+permissions:
+  contents: write
+
+jobs:
+  digest:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: main
+      - uses: astral-sh/setup-uv@v5
+      - run: uv sync --frozen --no-dev
+      - name: Run the digest
+        env:
+          # A read-only login, on Railway's public address.
+          DATABASE_URL: ${{ secrets.WWL_DATABASE_URL }}
+          PYTHONIOENCODING: utf-8
+          SINCE: ${{ inputs.since }}
+          UNTIL: ${{ inputs.until }}
+        run: |
+          if [ -z "$DATABASE_URL" ]; then
+            echo "::error::The WWL_DATABASE_URL secret is not set."
+            exit 1
+          fi
+          # End yesterday, not today: today's games have not been played yet, and the next entry
+          # starts the day after this one ends, so they would never be covered.
+          args=(--until "${UNTIL:-$(TZ=America/New_York date -d yesterday +%F)}")
+          if [ -n "$SINCE" ]; then args+=(--since "$SINCE"); fi
+          if ! uv run --no-sync python -m undertow.content.wwl_digest "${args[@]}" \
+            > "$RUNNER_TEMP/body.md" 2> "$RUNNER_TEMP/errors.txt"; then
+            # Only the kind of error: the full message names the database host and user.
+            kind=$(grep -oE '^[A-Za-z_.]+(Error|Exception|Exit)' "$RUNNER_TEMP/errors.txt" | tail -1 || true)
+            echo "::error::The digest failed (${kind:-unknown error}). Run it locally for the details."
+            exit 1
+          fi
+          {
+            echo "Generated: $(date -u +%FT%TZ) from main $(git rev-parse --short HEAD)"
+            echo
+            cat "$RUNNER_TEMP/body.md"
+          } > "$RUNNER_TEMP/digest.md"
+      - name: Publish it to the wwl-digest branch
+        env:
+          GIT_AUTHOR_NAME: github-actions[bot]
+          GIT_AUTHOR_EMAIL: 41898282+github-actions[bot]@users.noreply.github.com
+          GIT_COMMITTER_NAME: github-actions[bot]
+          GIT_COMMITTER_EMAIL: 41898282+github-actions[bot]@users.noreply.github.com
+        run: |
+          blob=$(git hash-object -w "$RUNNER_TEMP/digest.md")
+          tree=$(printf '100644 blob %s\tdigest.md\n' "$blob" | git mktree)
+          commit=$(git commit-tree "$tree" -m "What We Learned digest, $(date -u +%F)")
+          git push --force origin "$commit:refs/heads/wwl-digest"

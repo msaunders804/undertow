@@ -31,6 +31,17 @@ Run from the repo root. It needs `DATABASE_URL` pointing at the Undertow databas
 PYTHONIOENCODING=utf-8 uv run python -m undertow.content.wwl_digest $ARGS
 ```
 
+**In a Claude cloud session** the database cannot be reached. Read the digest that the `What We Learned digest` GitHub
+Action publishes every Saturday morning instead (it ends the day before it runs):
+
+```bash
+git fetch origin wwl-digest && git show FETCH_HEAD:digest.md
+```
+
+Check its `Generated:` line first. If it is more than 24 hours old, or an entry was added to `LOG.md` on `main` since,
+the digest is stale: stop and say so, and ask for the action to be run again from the repo's Actions tab. Never write
+takes from a stale digest.
+
 - There is no update step: the Undertow worker keeps the database current on its own. If a game you expect is
   missing, it isn't final in the database yet. Say so rather than guessing its score.
 - With no `--since`, the window starts the day after the last entry in `docs/what_we_learned/LOG.md` and ends today
