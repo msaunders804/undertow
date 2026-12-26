@@ -27,6 +27,7 @@ from pathlib import Path
 from sqlalchemy import func, select
 from sqlalchemy.orm import Session
 
+from undertow.content import highlights_job
 from undertow.content import takes as takes_module
 from undertow.content.game_facts import GameFacts, load_facts
 from undertow.content.game_review import EASTERN, build_review, eastern
@@ -334,6 +335,20 @@ def _last_team(session: Session, player_ids: set[int], season_id: int | None) ->
 # ── The digest ─────────────────────────────────────────────────────────────────
 
 
+YOUTUBE_WATCH = "https://www.youtube.com/watch?v="
+
+
+def highlight_line(h: highlights_job.PageHighlight | None) -> str:
+    """The game's official highlight video, as the Game in Review shows it, for the clip list."""
+    if h is None:
+        return "- Highlights: could not be read"
+    if h.state == "video":
+        return f"- Highlights: {YOUTUBE_WATCH}{h.video_id} ({h.credit.removesuffix('.')})"
+    if h.state == "none":
+        return "- Highlights: none posted by the league or either team"
+    return "- Highlights: not posted yet"
+
+
 def _game_section(facts: GameFacts, conference: dict[str, str], notes) -> list[str]:
     review = build_review(facts)
     away, home = facts.away.code, facts.home.code
@@ -344,6 +359,7 @@ def _game_section(facts: GameFacts, conference: dict[str, str], notes) -> list[s
     score = f"{away} {facts.away_goals} @ {home} {facts.home_goals}{f' ({tag})' if tag else ''}"
     out = [f"### {day} — {score}  [game {facts.game_id} · {kind}]"]
     out.append(f"- Venue: {facts.venue or '—'} · Attendance: {review.attendance or '—'}")
+    out.append(highlight_line(notes["highlight"](facts.game_id)))
     stats = {s.team.code: s for s in review.team_stats or []}
     for team in (facts.away, facts.home):
         s = stats.get(team.code)
@@ -420,7 +436,14 @@ def build_digest(session: Session, season_id: int, since: date, until: date, log
             return text_ + f" [career {gp} GP, {sv:.3f}]"
         return text_ + " [first PWHL reg-season start]"
 
-    notes = {"scorer": scorer_note, "goalie": goalie_note}
+    def highlight(game_id: int) -> highlights_job.PageHighlight | None:
+        try:
+            return highlights_job.for_page(session, game_id)
+        except Exception:  # a missing video must never stop the digest
+            session.rollback()
+            return None
+
+    notes = {"scorer": scorer_note, "goalie": goalie_note, "highlight": highlight}
     out = [f"# What We Learned — data digest ({since} → {until})", ""]
     out.append(
         f"{len(window)} games. Baseline = the previous regular season (id {previous}). "
