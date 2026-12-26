@@ -47,7 +47,8 @@ takes from a stale digest.
 - With no `--since`, the window starts the day after the last entry in `docs/what_we_learned/LOG.md` and ends today
   (Eastern). Pass `--since`/`--until` when the user names a specific stretch, such as "opening weekend" or "week 3".
 - If the digest says "No finished games", tell the user and stop. Don't write takes from stale data.
-- For each game, the digest gives the score (with OT/SO), venue and crowd, shots by period, PP, faceoffs, hits,
+- For each game, the digest gives the score (with OT/SO), venue and crowd, the official YouTube highlight
+  (`Highlights:` line, the same video the Game in Review embeds, or "not posted yet"), shots by period, PP, faceoffs, hits,
   goalies (with career baseline), every goal with its time and tags, the shootout, the three stars, and the
   **storylines the Game in Review wrote for that game**. Storylines are good raw material, but check any number
   you use against the lines above them. Scorers who switched teams or have no prior PWHL regular-season games
@@ -158,18 +159,24 @@ The games line is the `Games:` line from the log without the record (the record 
 ```
 **East**
 
-| Team | Games | Take | Clip |
-|---|---|---|---|
-| CODE | W 4-2 vs OTT<br>W 2-1 (SO) @ TOR | <take> | <AWAY @ HOME>, <period> <time>, <what happens> |
+| Team | Games | Take | Clip | Highlights |
+|---|---|---|---|---|
+| CODE | W 4-2 vs OTT<br>W 2-1 (SO) @ TOR | <take> | <AWAY @ HOME>, <period> <time>, <what happens> | <YouTube link of the clip's game> |
 
 **West**
 
-| Team | Games | Take | Clip |
-|---|---|---|---|
+| Team | Games | Take | Clip | Highlights |
+|---|---|---|---|---|
 | ... |
 ```
 
-List each game on its own line in the Games cell, separated by `<br>`.
+List each game on its own line in the Games cell, separated by `<br>`. The Highlights cell is the link from the
+digest's `Highlights:` line for the game the clip is from, so the clip can be cut from it; write "not posted yet"
+when the digest says so. Never link a video the digest did not give.
+
+**One email.** When this runs as the Saturday scheduled task, send everything above (the video cards, then the
+clipping tables with their highlight links, then a link to the pull request with the log entry) in a single email.
+Send no other email: a failed digest run already sends its own failure notice from GitHub.
 Point them to the log. Don't commit unless asked.
 For footage, `/what-we-learned-clips` cuts the clips with `scripts/download_clips.py` into `clips/` (gitignored).
 

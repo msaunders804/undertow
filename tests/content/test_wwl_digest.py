@@ -53,6 +53,19 @@ def test_the_games_line_reads_from_the_teams_side_oldest_first():
     assert wwl.games_line("SEA", WEEK) == "Games: 0-0-0"
 
 
+def test_each_game_lists_its_official_highlight_for_the_clip_list():
+    from undertow.content.highlights_job import PageHighlight
+
+    video = PageHighlight("video", "abc123", "Highlights via Toronto Sceptres on YouTube.", "T")
+    assert wwl.highlight_line(video) == (
+        "- Highlights: https://www.youtube.com/watch?v=abc123 "
+        "(Highlights via Toronto Sceptres on YouTube)"
+    )
+    assert wwl.highlight_line(PageHighlight("waiting")) == "- Highlights: not posted yet"
+    assert "none posted" in wwl.highlight_line(PageHighlight("none"))
+    assert wwl.highlight_line(None) == "- Highlights: could not be read"
+
+
 def test_points_follow_the_league_rule():
     assert wwl.points("BOS", WEEK) == 3 + 2 + 3
     assert wwl.points("TOR", WEEK) == 3 + 1
