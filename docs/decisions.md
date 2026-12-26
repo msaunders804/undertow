@@ -868,3 +868,11 @@ Megan's weekly What We Learned video (one take per team for a stretch of games) 
 - **On-screen games line.** Each team gets `Games: 2-1-0 · W 4-2 vs OTT · L 1-2 (SO) @ TOR`, printed by the digest from the game rows, never worked out from the goal list (shootout winners are not in it).
 - **Video clips are not part of the site.** `scripts/download_clips.py` (yt-dlp and ffmpeg, retries YouTube's random 403s) cuts clips into `clips/`, which is gitignored and left out of the Docker image along with `.claude/`.
 - **The workflow lives in two Claude skills** under `.claude/skills/` (`what-we-learned`, `what-we-learned-clips`). A weekly cloud scheduled task runs the first on Saturday mornings with a read-only database login, opens a pull request with the drafted entry and emails Megan the video cards.
+
+## 2026-12-26: GitHub Actions runs the What We Learned digest
+
+The Saturday Claude task could not run the digest: its connection to Postgres fails in Claude's cloud sessions, which appear to carry only web traffic, even with the Railway host allowed.
+- **The digest runs in GitHub Actions** (`.github/workflows/wwl-digest.yml`, Saturdays 11:17 UTC and by hand), and the Claude task reads the result from the `wwl-digest` branch. This is an exception to "scheduled jobs run only in `worker`": it writes nothing to the database and nothing on the site depends on it.
+- **The branch is a mailbox, not history.** It holds one commit with one file, replaced each run. A failed run publishes nothing, so the reader must check the `Generated:` line.
+- **The window ends yesterday (Eastern).** Ending on the day of a morning run would mark that day as covered before its games were played, and the next entry would skip them.
+- **The repo is public,** so the digest is too. The database address is the `WWL_DATABASE_URL` secret (a read-only login), and a failure logs only the kind of error, because the full message names the host and user.
